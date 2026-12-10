@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
 import Button from "../components/ui/Button";
+import DiscountCodeBox, { type Discount } from "../components/DiscountCodeBox";
 import usePageTitle from "../hooks/usePageTitle";
 import useAddresses from "../hooks/useAddresses";
 import { api } from "../lib/api";
@@ -11,7 +12,7 @@ import { payForOrder } from "../lib/pay";
 interface ReviewLine {
     productId: number; name: string; price: number; quantity: number; lineTotal: number; stock: number; problem: string | null;
 }
-interface Review { canCheckout: boolean; lines: ReviewLine[]; subtotal: number; shipping: number; total: number }
+interface Review { canCheckout: boolean; lines: ReviewLine[]; subtotal: number; shipping: number; discount: Discount | null; total: number }
 interface Address { id: number; fullName: string; line1: string; city: string; postcode: string; isDefault: boolean }
 
 function CheckoutPage() {
@@ -71,7 +72,12 @@ function CheckoutPage() {
     }
     if (error) return <p role="alert" className="error">{error} <Link to="/">Back to the shop</Link></p>;
     if (!review) return <p role="status">Checking your cart...</p>;
-    const reason = !review.canCheckout ? "Fix the items marked above to continue."
+    // a bad code blocks checkout too; blame the items only when one of them has a problem
+    const itemsBlocked = review.lines.some(line => line.problem);
+    const discountProblem = review.discount?.problem
+        ? `Discount code ${review.discount.code}: ${review.discount.problem}. Remove it to continue.` : "";
+    const reason = !review.canCheckout
+        ? (!itemsBlocked && discountProblem ? discountProblem : "Fix the items marked above to continue.")
         : addressId === null ? "Add a delivery address to continue." : "";
     return (
         <div className="shop">
@@ -107,9 +113,13 @@ function CheckoutPage() {
             </section>
             <aside>
                 <h3>Order summary</h3>
+                <DiscountCodeBox discount={review.discount} onChange={() => load()} />
                 <dl className="totals">
                     <dt>Subtotal</dt><dd>{formatPrice(review.subtotal)}</dd>
                     <dt>Shipping</dt><dd>{review.shipping === 0 ? "Free" : formatPrice(review.shipping)}</dd>
+                    {review.discount && (
+                        <><dt>Discount ({review.discount.code})</dt><dd>−{formatPrice(review.discount.amount)}</dd></>
+                    )}
                     <dt>Total</dt><dd>{formatPrice(review.total)}</dd>
                 </dl>
                 <Button disabled={reason !== ""} loading={placing} onClick={placeOrder}>Place order</Button>
