@@ -74,6 +74,7 @@ model User {
   cartItems CartItem[]
   wishlistItems WishlistItem[]
   stockAlerts   StockAlert[]
+  cartDiscount  CartDiscount?
 
   @@map("users")
 }
@@ -90,11 +91,15 @@ model Order {
   shipCity     String? @map("ship_city")
   shipPostcode String? @map("ship_postcode")
   shipCountry  String? @map("ship_country")
+  discountCode    String? @map("discount_code")
+  discountPercent Int?    @map("discount_percent")
+  discountCents   Int     @default(0) @map("discount_cents")
   events       OrderEvent[]
   payments     Payment[]
   createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
   items     OrderItem[]
 
+  @@unique([userId, discountCode])
   @@index([userId])
   @@map("orders")
 }
@@ -342,4 +347,27 @@ model StockAlert {
   @@id([userId, productId])
   @@index([productId])
   @@map("stock_alerts")
+}
+
+// A code a customer types at checkout: a whole-number percentage off the items
+model DiscountCode {
+  id        Int            @id @default(autoincrement())
+  code      String         @unique // stored upper case
+  percent   Int // 1..100
+  isActive  Boolean        @default(true) @map("is_active")
+  expiresAt DateTime?      @map("expires_at") @db.Timestamptz(6) // null = never expires
+  createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  carts     CartDiscount[]
+
+  @@map("discount_codes")
+}
+
+// The code a customer has applied to their cart: one row per customer, so a second code replaces the first
+model CartDiscount {
+  userId         Int          @id @map("user_id")
+  discountCodeId Int          @map("discount_code_id")
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  discountCode   DiscountCode @relation(fields: [discountCodeId], references: [id], onDelete: Cascade)
+
+  @@map("cart_discounts")
 }

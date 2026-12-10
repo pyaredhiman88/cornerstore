@@ -90,4 +90,16 @@ if (await prisma.order.count() === 0) {
 }
 const orders = await prisma.order.count();
 console.log(`Seeded ${customers.length} customers, ${reviews.length} reviews and ${orders} orders`);
+
+// Discount codes: two that work, one expired, one switched off
+const discountCodes = [
+    { code: "WELCOME10", percent: 10, isActive: true, expiresAt: null },
+    { code: "HALF", percent: 50, isActive: true, expiresAt: null },
+    { code: "OLD20", percent: 20, isActive: true, expiresAt: new Date("2026-01-01T00:00:00Z") },
+    { code: "OFF15", percent: 15, isActive: false, expiresAt: null }
+];
+for (const d of discountCodes) {
+    await prisma.discountCode.upsert({ where: { code: d.code }, update: d, create: d });
+}
+console.log(`Seeded ${discountCodes.length} discount codes`);
 await prisma.$disconnect();
