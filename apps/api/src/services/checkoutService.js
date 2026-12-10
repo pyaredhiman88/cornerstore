@@ -1,6 +1,7 @@
 import { prisma } from "../db.js";
 import { HttpError } from "../lib/HttpError.js";
-import { cartSubtotal, shippingFor } from "../lib/money.js";
+import { cartSubtotal, shippingFor, discountFor, orderTotal } from "../lib/money.js";
+import { cartDiscountFor } from "./discountService.js";
 
 function problemWith(product, quantity) {
     if (!product.isActive) return "No longer available";
@@ -21,5 +22,11 @@ export async function reviewCart(userId) {
     }));
     const subtotal = cartSubtotal(lines);
     const shipping = shippingFor(subtotal);
-    return { canCheckout: lines.every(l => !l.problem), lines, subtotal, shipping, total: subtotal + shipping };
+    // The same discount as getCart: a code with a problem stays, takes nothing off, and blocks checkout
+    const applied = await cartDiscountFor(prisma, userId);
+    const discount = applied && { ...applied, amount: applied.problem ? 0 : discountFor(subtotal, applied.percent) };
+    return {
+        canCheckout: lines.every(l => !l.problem) && !discount?.problem,
+        lines, subtotal, shipping, discount, total: orderTotal(subtotal, discount?.amount ?? 0)
+    };
 }
