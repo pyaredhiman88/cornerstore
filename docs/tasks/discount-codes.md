@@ -80,6 +80,51 @@ The tasks run in this order. Each one ends in a state that can be checked before
   - expire `WELCOME10` by SQL, then `GET /checkout`
   - restore the row
 
+**Follow-ups** (from the review of Task 1, left out because Task 1 could not touch these files):
+- One helper in `discountService.js` that builds the cart's `discount` (`amount` is 0 when there is a `problem`). `getCart` and `reviewCart` both call it, instead of each building `discount` in its own copy of the same two lines.
+- A test that a code with a `problem` blocks checkout: `reviewCart` returns `canCheckout: false`, `amount` 0, and a total with no discount.
+
+---
+
+## Task 1b: Dates read in the wrong time zone (`src/db.js`)
+**Goal:** the API reads dates as the same instant whatever time zone the database is in. Today, when the database isn't in UTC, an expired code still counts at checkout.
+
+**May change:**
+- `apps/api/src/db.js`
+- a new test file in `apps/api/test/`
+
+**Must not change:**
+- `discountService.js`: its `expiresAt <= new Date()` check is right once dates are read correctly
+- the schema and migrations
+- `package.json` (no new package)
+- `.env`
+
+**Do:**
+- Write the test first, and watch it fail on the current `db.js`:
+  - connect with a session time zone at least two hours away from UTC (`PGOPTIONS="-c timezone=..."`). Try one zone ahead of UTC and one behind.
+  - put a code that expired an hour ago in a test customer's cart
+  - check that `cartDiscountFor` gives `problem: "Expired"`, and that `findUsableCode` throws 400 `DISCOUNT_EXPIRED`
+  - check that a date written through Prisma reads back as the same instant
+  - delete only the rows the test created
+- The test reads `DATABASE_URL` from the environment. When it's missing, the test skips with a message, so `npm test` still runs without a database.
+- Fix it in `db.js`, so `pool` and the Prisma adapter both read dates the same way. Don't change code that queries the database.
+- Find the cause before you fix it, and write it in the commit message.
+
+**Acceptance:**
+- The new test fails on the old `db.js` and passes after the fix.
+- With the API started in a non-UTC session zone and without `PGOPTIONS="-c timezone=UTC"`:
+  - a code expired by SQL after it was applied gives `"Expired"`, `amount` 0 and `canCheckout: false` on `GET /checkout`
+  - `PUT /cart/discount` with an expired code answers 400 `DISCOUNT_EXPIRED`
+- Other dates read the same instants as they do under UTC: sign-in link expiry, and order and account `createdAt` in responses.
+- `npm test` passes.
+
+**Verify:**
+- Run the new test with `node --env-file=.env --test test/<file>`: once with the fix stashed (it fails), then with it (it passes).
+- Start the API with `PGOPTIONS="-c timezone=Asia/Kolkata" npm run dev`, then use curl as a signed-in customer:
+  - `PUT /cart/discount` with `WELCOME10`
+  - expire `WELCOME10` by SQL, then `GET /checkout` and `GET /cart`
+  - restore the row
+
 ---
 
 ## Task 2: Placing an order with a code (`POST /orders`, order reads)
