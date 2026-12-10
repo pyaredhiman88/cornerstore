@@ -1,0 +1,5 @@
+[
+    { "slug": "tech", "name": "Tech" },
+    { "slug": "home", "name": "Home and Garden" },
+    { "slug": "travel", "name": "Travel" }
+]

@@ -1,0 +1,77 @@
+import express from "express";
+import cors from "cors";
+import cookieParser from "cookie-parser";
+import { config } from "./config.js";
+import { requestId } from "./middleware/requestId.js";
+import { logRequests } from "./middleware/logRequests.js";
+import { notFound } from "./middleware/notFound.js";
+import { handleErrors } from "./middleware/handleErrors.js";
+import { productRouter } from "./routes/productRoutes.js";
+import { categoryRouter } from "./routes/categoryRoutes.js";
+import { orderRouter } from "./routes/orderRoutes.js";
+import { authRouter } from "./routes/authRoutes.js";
+import { meRouter } from "./routes/meRoutes.js";
+import { adminRouter } from "./routes/adminRoutes.js";
+import { cartRouter } from "./routes/cartRoutes.js";
+import { wishlistRouter } from "./routes/wishlistRoutes.js";
+import { stockAlertRouter } from "./routes/stockAlertRoutes.js";
+import { checkoutRouter } from "./routes/checkoutRoutes.js";
+import { vitalRouter } from "./routes/vitalRoutes.js";
+import { webhookRouter } from "./routes/webhookRoutes.js";
+import { UPLOADS } from "./services/imageService.js";
+import { requireUser } from "./middleware/requireUser.js";
+import { requireRole } from "./middleware/requireRole.js";
+import { apiReference } from "@scalar/express-api-reference";
+import { openapi } from "./docs/openapi.js";
+import { createHandler } from "graphql-http/lib/use/express";
+import { schema } from "./graphql/schema.js";
+import { rootValue } from "./graphql/resolvers.js";
+import { maxDepth } from "./graphql/depth.js";
+import { createTicket } from "./realtime/socket.js";
+
+export const app = express();
+
+app.use(requestId);
+app.use(logRequests);
+app.use(cors({ origin: config.CORS_ORIGIN, credentials: true }));
+// before express.json: the webhook needs its raw body
+// Uploaded images: their own path, served as files, and the browser must never guess another type
+app.use("/uploads", express.static(UPLOADS, { setHeaders: res => res.set("X-Content-Type-Options", "nosniff") }));
+app.use("/api/v1/webhooks", webhookRouter);
+app.use(express.json());
+app.use(cookieParser());
+
+const v1 = express.Router();
+v1.use("/products", productRouter);
+v1.use("/categories", categoryRouter);
+v1.use("/orders", orderRouter);
+v1.use("/auth", authRouter);
+v1.use("/me", meRouter);
+v1.use("/cart", cartRouter);
+v1.use("/wishlist", wishlistRouter);
+v1.use("/stock-alerts", stockAlertRouter);
+v1.use("/checkout", checkoutRouter);
+v1.use("/vitals", vitalRouter);
+v1.use("/admin", requireUser, requireRole("admin"), adminRouter);
+// a ticket for the live line, for clients that have no cookie (the phone app)
+v1.post("/realtime/ticket", requireUser, (req, res) => res.json({ ticket: createTicket(req.user.id) }));
+app.use("/api/v1", v1);
+
+// GraphQL: one read-only address for the catalogue, beside the REST routes
+app.all("/graphql", createHandler({ schema, rootValue, validationRules: [maxDepth(5)] }));
+
+// The description for tools and AI, and a reference page for people (without Scalar's own toolbar and chat)
+app.get("/openapi.json", (req, res) => res.json(openapi));
+app.use("/docs", apiReference({
+    url: "/openapi.json", showDeveloperTools: "never", agent: { disabled: true }
+}));
+
+// The old addresses still work for now: they point to v1, and say they're going away
+app.use("/api", (req, res, next) => {
+    if (req.path.startsWith("/v1")) return next();
+    res.set("Deprecation", "@1795737600");
+    res.redirect(308, "/api/v1" + req.url);
+});
+
+app.use(notFound);
+app.use(handleErrors);

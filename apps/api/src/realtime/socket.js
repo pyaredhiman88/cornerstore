@@ -1,0 +1,80 @@
+import { WebSocketServer } from "ws";
+import jwt from "jsonwebtoken";
+import crypto from "node:crypto";
+import { config } from "../config.js";
+import { prisma } from "../db.js";
+import { events } from "../lib/events.js";
+import { COOKIE } from "../lib/tokens.js";
+
+// Tickets, for clients with no cookie (the phone app): random, good for 30 seconds, usable once
+const tickets = new Map();
+export function createTicket(userId) {
+    const ticket = crypto.randomBytes(24).toString("base64url");
+    tickets.set(ticket, { userId, expires: Date.now() + 30_000 });
+    return ticket;
+}
+
+// Who is this? The session cookie, checked with the same secret as every route. Then the user from the database: the current role.
+async function userFrom(req) {
+    const asked = new URL(req.url, "http://localhost").searchParams.get("ticket");
+    const ticket = tickets.get(asked);
+    tickets.delete(asked);
+    if (ticket && ticket.expires > Date.now()) return prisma.user.findUnique({ where: { id: ticket.userId }, select: { id: true, name: true, role: true } });
+    const token = req.headers.cookie?.match(new RegExp(`(?:^|;\\s*)${COOKIE}=([^;]+)`))?.[1];
+    let id;
+    try { id = jwt.verify(token ?? "", config.JWT_SECRET).sub; } catch { return null; }
+    return prisma.user.findUnique({ where: { id }, select: { id: true, name: true, role: true } });
+}
+
+// WebSockets on the same server and port as Express: requests that ask to upgrade, on /ws, come here
+export function startSockets(server) {
+    const wss = new WebSocketServer({ noServer: true, maxPayload: 4096 });
+    // The door: every check happens on the handshake, before the line opens
+    server.on("upgrade", async (req, socket, head) => {
+        const refuse = (code, text) => { socket.write(`HTTP/1.1 ${code} ${text}\r\n\r\n`); socket.destroy(); };
+        if (new URL(req.url, "http://localhost").pathname !== "/ws") return refuse(404, "Not Found");
+        // a browser always says which site the page came from, and page scripts can't change it
+        if (req.headers.origin && req.headers.origin !== config.CORS_ORIGIN) return refuse(403, "Forbidden");
+        const user = await userFrom(req);
+        if (!user) return refuse(401, "Unauthorized");
+        if (user.role !== "admin") return refuse(403, "Forbidden");
+        wss.handleUpgrade(req, socket, head, ws => {
+            ws.user = user;   // for the rest of this line's life, we know who's on the other end
+            wss.emit("connection", ws);
+        });
+    });
+    // every connected admin hears about orders: the noticeboard tells us, we tell them
+    const broadcast = message => {
+        const text = JSON.stringify(message);
+        for (const client of wss.clients) if (client.readyState === client.OPEN) client.send(text);
+    };
+    events.on("order.created", broadcast);
+    events.on("order.status", broadcast);
+    // which orders someone has open right now, so two admins don't work on the same one
+    const sendViewers = () => broadcast({ type: "viewers", orderIds: [...new Set([...wss.clients].map(c => c.viewing).filter(Boolean))] });
+    // Every 30 seconds: close lines that didn't answer the last ping, and anyone who's no longer an admin
+    setInterval(async () => {
+        for (const socket of wss.clients) {
+            if (!socket.alive) { socket.terminate(); continue; }
+            socket.alive = false;
+            socket.send(JSON.stringify({ type: "ping" }));
+            const user = await prisma.user.findUnique({ where: { id: socket.user.id }, select: { role: true } });
+            if (user?.role !== "admin") socket.close(4403, "No longer allowed");
+        }
+    }, 30_000).unref();
+    wss.on("connection", socket => {
+        socket.alive = true;
+        socket.on("message", data => {
+            // input from outside: only a message we know, with the shape we expect
+            let message;
+            try { message = JSON.parse(data); } catch { return; }
+            if (message?.type === "pong") socket.alive = true;
+            if (message?.type === "viewing" && (message.orderId === null || Number.isInteger(message.orderId))) {
+                socket.viewing = message.orderId;
+                sendViewers();
+            }
+        });
+        socket.on("close", sendViewers);
+        sendViewers();
+    });
+}

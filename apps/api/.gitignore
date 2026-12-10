@@ -1,0 +1,10 @@
+node_modules
+# Keep environment variables out of version control
+.env
+# keys in files: the Firebase service account
+/secrets
+
+/src/generated/prisma
+
+# uploaded files are data, not code
+/uploads

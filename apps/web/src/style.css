@@ -1,0 +1,17 @@
+@import "tailwindcss";
+@import "../../shared/store.css";
+
+@theme {
+    --color-brand: #1f6f54;
+    --color-brand-dark: #154d3a;
+    --color-ink: #1d232b;
+    --color-muted: #5b6573;
+    --color-paper: #f7f6f2;
+    --color-line: #e2e0d8;
+    --color-sale: #b42318;
+    --animate-arrive: arrive 4s ease-out;
+    @keyframes arrive {
+        from { background-color: #fde68a; }
+        to { background-color: transparent; }
+    }
+}

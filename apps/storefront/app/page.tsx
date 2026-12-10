@@ -1,0 +1,24 @@
+import Link from "next/link";
+import Image from "next/image";
+import { getProducts } from "@/lib/products";
+import { formatPrice } from "../../shared/format";
+
+export default async function HomePage() {
+  const products = await getProducts();
+  return (
+    <ul className="products">
+      {products.map(p => (
+        <li key={p.id}>
+          <Link href={`/products/${p.slug}`}>
+            <Image
+              src={p.image} alt={p.imageAlt ?? p.name} width={600} height={600}
+              sizes="(max-width: 700px) 100vw, 33vw" className="aspect-square w-full object-cover"
+            />
+            <h3>{p.name}</h3>
+          </Link>
+          <p>{formatPrice(p.price)}</p>
+        </li>
+      ))}
+    </ul>
+  );
+}

@@ -1,0 +1,345 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Category {
+  id       Int       @id @default(autoincrement())
+  slug     String    @unique
+  name     String
+  products Product[]
+
+  @@map("categories")
+}
+
+model Product {
+  id        Int      @id @default(autoincrement())
+  name      String
+  slug      String   @unique
+  description String  @default("")
+  image     String?
+  imageAlt  String?  @map("image_alt")
+  isActive  Boolean  @default(true) @map("is_active")
+  priceCents Int      @map("price_cents")
+  onSale    Boolean  @default(false) @map("on_sale")
+  stock     Int      @default(0)
+  categoryId Int?     @map("category_id")
+  category  Category? @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  createdAt DateTime @default(now()) @map("created_at")
+  costCents    Int?    @map("cost_cents")
+  supplierNote String? @map("supplier_note")
+  orderItems OrderItem[]
+  priceChanges PriceChange[]
+  images       ProductImage[]
+  movements    StockMovement[]
+  reviews   Review[]
+  cartItems CartItem[]
+  wishlistItems WishlistItem[]
+  stockAlerts   StockAlert[]
+
+  @@index([categoryId])
+  @@index([priceCents])
+  @@map("products")
+}
+
+model User {
+  id     Int     @id @default(autoincrement())
+  email  String  @unique
+  name   String
+  passwordHash String? @map("password_hash")
+  emailVerifiedAt DateTime? @map("email_verified_at")
+  totpSecret      String?   @map("totp_secret")
+  totpEnabledAt   DateTime? @map("totp_enabled_at")
+  totpLastStep    Int?      @map("totp_last_step")
+  role   String  @default("customer")
+  orders Order[]
+  reviews Review[]
+  addresses Address[]
+  identities UserIdentity[]
+  passkeys Passkey[]
+  recoveryCodes RecoveryCode[]
+  signInLinks   SignInLink[]
+  deviceTokens  DeviceToken[]
+  notifyOrderUpdates Boolean @default(true) @map("notify_order_updates")
+  notifyOffers       Boolean @default(false) @map("notify_offers")
+  cartItems CartItem[]
+  wishlistItems WishlistItem[]
+  stockAlerts   StockAlert[]
+
+  @@map("users")
+}
+
+model Order {
+  id        Int         @id @default(autoincrement())
+  userId    Int         @map("user_id")
+  user      User        @relation(fields: [userId], references: [id])
+  status    String      @default("pending")
+  totalCents   Int?    @map("total_cents")
+  shipName     String? @map("ship_name")
+  shipLine1    String? @map("ship_line1")
+  shipLine2    String? @map("ship_line2")
+  shipCity     String? @map("ship_city")
+  shipPostcode String? @map("ship_postcode")
+  shipCountry  String? @map("ship_country")
+  events       OrderEvent[]
+  payments     Payment[]
+  createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  items     OrderItem[]
+
+  @@index([userId])
+  @@map("orders")
+}
+
+model OrderItem {
+  orderId        Int     @map("order_id")
+  productId      Int     @map("product_id")
+  quantity       Int
+  unitPriceCents Int     @map("unit_price_cents")
+  productName    String  @map("product_name")
+  order          Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product        Product @relation(fields: [productId], references: [id])
+
+  @@id([orderId, productId])
+  @@map("order_items")
+}
+
+model Review {
+  id        Int      @id @default(autoincrement())
+  productId Int      @map("product_id")
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Restrict)
+  userId    Int      @map("user_id")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  rating    Int      @db.SmallInt
+  body      String
+  photo     String?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([userId, productId])
+  @@index([productId, createdAt(sort: Desc)])
+  @@map("reviews")
+}
+
+model Address {
+  id        Int     @id @default(autoincrement())
+  userId    Int     @map("user_id")
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fullName  String  @map("full_name")
+  line1     String
+  line2     String?
+  city      String
+  postcode  String
+  country   String
+  isDefault Boolean @default(false) @map("is_default")
+
+  @@index([userId])
+  @@map("addresses")
+}
+
+model CartItem {
+  userId    Int     @map("user_id")
+  productId Int     @map("product_id")
+  quantity  Int
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product   Product @relation(fields: [productId], references: [id])
+
+  @@id([userId, productId])
+  @@map("cart_items")
+}
+
+// One row per move: from, to, who, when. Only ever new rows: an audit trail.
+model OrderEvent {
+  id         Int      @id @default(autoincrement())
+  orderId    Int      @map("order_id")
+  order      Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  fromStatus String?  @map("from_status")
+  toStatus   String   @map("to_status")
+  byUserId   Int?     @map("by_user_id")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([orderId])
+  @@map("order_events")
+}
+
+// No card data, ever: the amount, the status, and Stripe's own id for the payment
+model Payment {
+  id          Int      @id @default(autoincrement())
+  orderId     Int      @map("order_id")
+  order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  providerId  String   @unique @map("provider_id")
+  amountCents Int      @map("amount_cents")
+  currency    String
+  status      String   @default("pending")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([orderId])
+  @@map("payments")
+}
+
+// Every webhook event we've handled, by Stripe's own id: a repeat is skipped
+model WebhookEvent {
+  id         String   @id
+  type       String
+  receivedAt DateTime @default(now()) @map("received_at") @db.Timestamptz(6)
+
+  @@map("webhook_events")
+}
+
+// A way into an account from outside: Google today. Found by the provider's
+// own permanent number, never by email.
+model UserIdentity {
+  id             Int      @id @default(autoincrement())
+  userId         Int      @map("user_id")
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider       String
+  providerUserId String   @map("provider_user_id")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  @@unique([provider, providerUserId])
+  @@map("user_identities")
+}
+
+// A passkey: the public half of a key pair a customer's device made for our site
+model Passkey {
+  id           Int       @id @default(autoincrement())
+  userId       Int       @map("user_id")
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  credentialId String    @unique @map("credential_id")
+  publicKey    Bytes     @map("public_key")
+  counter      Int       @default(0)
+  transports   String[]
+  name         String    @default("Passkey")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  lastUsedAt   DateTime? @map("last_used_at")
+
+  @@map("passkeys")
+}
+
+// Spare keys for a lost phone: only a hash of each code, each used once
+model RecoveryCode {
+  id        Int       @id @default(autoincrement())
+  userId    Int       @map("user_id")
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash  String    @unique @map("code_hash")
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  @@map("recovery_codes")
+}
+
+// A sign in link sent by email: only a hash of its token, fifteen minutes, once
+model SignInLink {
+  id        Int       @id @default(autoincrement())
+  userId    Int       @map("user_id")
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  @@map("sign_in_links")
+}
+
+// Every change of price: old, new, who, when. Only ever new rows.
+model PriceChange {
+  id        Int      @id @default(autoincrement())
+  productId Int      @map("product_id")
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  oldCents  Int      @map("old_cents")
+  newCents  Int      @map("new_cents")
+  byUserId  Int      @map("by_user_id")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([productId])
+  @@map("price_changes")
+}
+
+// Every uploaded image: where it is, its size, who uploaded it. A replaced one waits for the clean-up job.
+model ProductImage {
+  id         Int       @id @default(autoincrement())
+  productId  Int       @map("product_id")
+  product    Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  path       String
+  width      Int
+  height     Int
+  byUserId   Int       @map("by_user_id")
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  replacedAt DateTime? @map("replaced_at") @db.Timestamptz(6)
+
+  @@index([productId])
+  @@map("product_images")
+}
+
+// Every change of stock, with its reason: a list of events, never edited, that explains how we got here
+model StockMovement {
+  id        Int      @id @default(autoincrement())
+  productId Int      @map("product_id")
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  change    Int
+  reason    String
+  note      String?
+  orderId   Int?     @map("order_id")
+  byUserId  Int?     @map("by_user_id")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([productId, createdAt])
+  @@map("stock_movements")
+}
+
+// One measurement from a real visitor's browser. The metric and the page, nothing about the person
+model WebVital {
+  id        Int      @id @default(autoincrement())
+  name      String
+  value     Float
+  rating    String
+  page      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([name, createdAt])
+  @@map("web_vitals")
+}
+
+model WishlistItem {
+  userId    Int      @map("user_id")
+  productId Int      @map("product_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product   Product  @relation(fields: [productId], references: [id])
+
+  @@id([userId, productId])
+  @@map("wishlist_items")
+}
+
+// One row per installed app: the address Firebase gave that phone. A customer can have several.
+model DeviceToken {
+  id        Int      @id @default(autoincrement())
+  token     String   @unique
+  platform  String
+  userId    Int      @map("user_id")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([userId])
+  @@map("device_tokens")
+}
+
+// "Tell me when it's back": one row per customer per product. The pair is the primary key, so asking twice keeps one row.
+model StockAlert {
+  userId    Int      @map("user_id")
+  productId Int      @map("product_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([userId, productId])
+  @@index([productId])
+  @@map("stock_alerts")
+}

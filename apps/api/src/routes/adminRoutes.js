@@ -1,0 +1,106 @@
+import express from "express";
+import { prisma } from "../db.js";
+import { validate } from "../middleware/validate.js";
+import { refreshStorefront } from "../lib/storefront.js";
+import {
+    newProductSchema, productUpdateSchema, idSchema, categoryNameSchema, stockChangeSchema, lowStockSchema
+} from "../schemas/productSchemas.js";
+import { readList, adminProductList, adminOrderList } from "../lib/listOptions.js";
+import { listAdminProducts, getAdminProduct, createProduct, updateProduct } from "../services/adminProductService.js";
+import { listAdminCategories, createCategory, renameCategory, deleteCategory } from "../services/adminCategoryService.js";
+import { upload } from "../lib/upload.js";
+import { saveProductImage } from "../services/imageService.js";
+import { z } from "zod";
+import { listAdminOrders, getAdminOrder, moveOrder } from "../services/adminOrderService.js";
+import { adjustStock, countStock, listMovements } from "../services/stockService.js";
+import { listLowStock } from "../services/lowStockService.js";
+
+// Every route in here is behind requireUser and requireRole("admin"), at the door in app.js
+export const adminRouter = express.Router();
+
+adminRouter.get("/products", async (req, res) => {
+    res.json(await listAdminProducts(readList(adminProductList, req.query)));
+});
+
+adminRouter.post("/products", validate(newProductSchema), async (req, res) => {
+    res.status(201).json(await createProduct(req.valid));
+});
+
+adminRouter.get("/products/:id", async (req, res) => {
+    res.json(await getAdminProduct(idSchema.parse(req.params.id)));
+});
+
+
+// The dashboard's four numbers. Four queries that don't depend on each other, so they run together.
+adminRouter.get("/summary", async (req, res) => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const [ordersToday, revenue, toShip, lowStock] = await Promise.all([
+        prisma.order.count({ where: { createdAt: { gte: today } } }),
+        prisma.order.aggregate({
+            _sum: { totalCents: true },
+            where: { createdAt: { gte: today }, status: { in: ["paid", "shipped", "delivered"] } }
+        }),
+        prisma.order.count({ where: { status: "paid" } }),
+        prisma.product.count({ where: { isActive: true, stock: { lt: 5 } } })
+    ]);
+    res.json({ ordersToday, revenueTodayCents: revenue._sum.totalCents ?? 0, toShip, lowStock });
+});
+// No DELETE: taking a product off sale is a PATCH of isActive, so old orders still make sense
+adminRouter.patch("/products/:id", validate(productUpdateSchema), async (req, res) => {
+    const product = await updateProduct(idSchema.parse(req.params.id), req.valid, req.user.id);
+    await refreshStorefront(product.id);
+    res.json(product);
+});
+
+adminRouter.get("/categories", async (req, res) => {
+    res.json(await listAdminCategories());
+});
+
+adminRouter.post("/categories", validate(categoryNameSchema), async (req, res) => {
+    res.status(201).json(await createCategory(req.valid.name));
+});
+
+adminRouter.patch("/categories/:id", validate(categoryNameSchema), async (req, res) => {
+    await renameCategory(idSchema.parse(req.params.id), req.valid.name);
+    res.status(204).end();
+});
+
+adminRouter.delete("/categories/:id", async (req, res) => {
+    await deleteCategory(idSchema.parse(req.params.id));
+    res.status(204).end();
+});
+
+// requireUser and requireRole have already run at the door: a customer is refused before a byte is read
+adminRouter.post("/products/:id/image", upload.single("image"), async (req, res) => {
+    const alt = String(req.body.alt ?? "").trim().slice(0, 200);
+    res.status(201).json(await saveProductImage(idSchema.parse(req.params.id), req.file, alt, req.user.id));
+});
+
+adminRouter.get("/orders", async (req, res) => {
+    res.json(await listAdminOrders(readList(adminOrderList, req.query)));
+});
+
+adminRouter.get("/orders/:id", async (req, res) => {
+    res.json(await getAdminOrder(idSchema.parse(req.params.id)));
+});
+
+const moveSchema = z.object({ status: z.enum(["pending", "paid", "shipped", "delivered", "cancelled"]) });
+adminRouter.post("/orders/:id/status", validate(moveSchema), async (req, res) => {
+    res.json(await moveOrder(idSchema.parse(req.params.id), req.valid.status, req.user.id));
+});
+
+adminRouter.post("/products/:id/stock", validate(stockChangeSchema), async (req, res) => {
+    const id = idSchema.parse(req.params.id), { change, counted, reason, note } = req.valid;
+    res.json(counted === undefined
+        ? await adjustStock(id, { change, reason, note }, req.user.id)
+        : await countStock(id, counted, note, req.user.id));
+});
+
+adminRouter.get("/products/:id/movements", async (req, res) => {
+    res.json(await listMovements(idSchema.parse(req.params.id)));
+});
+
+adminRouter.get("/low-stock", validate(lowStockSchema, "query"), async (req, res) => {
+    res.json(await listLowStock(req.valid));
+});
