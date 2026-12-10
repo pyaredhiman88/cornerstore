@@ -5,6 +5,8 @@ import { quantitySchema, mergeSchema } from "../schemas/cartSchemas.js";
 import { idSchema } from "../schemas/productSchemas.js";
 import { HttpError } from "../lib/HttpError.js";
 import * as cart from "../services/cartService.js";
+import { applyDiscountSchema } from "../schemas/discountSchemas.js";
+import * as discounts from "../services/discountService.js";
 
 export const cartRouter = express.Router();
 
@@ -27,6 +29,12 @@ cartRouter.delete("/items/:productId", async (req, res) => {
 });
 
 cartRouter.delete("/", async (req, res) => res.json(await cart.clearCart(req.user.id)));
+
+cartRouter.put("/discount", validate(applyDiscountSchema), async (req, res) => {
+    res.json(await discounts.applyCode(req.user.id, req.valid.code));
+});
+
+cartRouter.delete("/discount", async (req, res) => res.json(await discounts.removeCode(req.user.id)));
 
 cartRouter.post("/merge", validate(mergeSchema), async (req, res) => {
     res.json(await cart.mergeCart(req.user.id, req.valid.items));

@@ -1,6 +1,7 @@
 import { prisma } from "../db.js";
 import { HttpError } from "../lib/HttpError.js";
-import { cartSubtotal, shippingFor } from "../lib/money.js";
+import { cartSubtotal, shippingFor, discountFor, orderTotal } from "../lib/money.js";
+import { cartDiscountFor } from "./discountService.js";
 
 // Names, prices and totals come from our own products table. The browser only says which product, and how many.
 export async function getCart(userId) {
@@ -13,7 +14,10 @@ export async function getCart(userId) {
     }));
     const subtotal = cartSubtotal(items);
     const shipping = shippingFor(subtotal);
-    return { items, subtotal, shipping, total: subtotal + shipping };
+    // A code with a problem stays in the cart but takes nothing off
+    const applied = await cartDiscountFor(prisma, userId);
+    const discount = applied && { ...applied, amount: applied.problem ? 0 : discountFor(subtotal, applied.percent) };
+    return { items, subtotal, shipping, discount, total: orderTotal(subtotal, discount?.amount ?? 0) };
 }
 
 async function sellable(productId, quantity) {
