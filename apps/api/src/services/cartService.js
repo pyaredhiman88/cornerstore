@@ -20,9 +20,25 @@ export async function getCart(userId) {
     return { items, subtotal, shipping, discount, total: orderTotal(subtotal, discount?.amount ?? 0) };
 }
 
-async function sellable(productId, quantity) {
+// The stock rules, in one place: a product can go in a cart only while it's active,
+// and a cart never holds more of it than the stock, or 20.
+const MAX_PER_PRODUCT = 20;
+
+// The product, or null when it doesn't exist or isn't sold any more
+async function activeProduct(productId) {
     const product = await prisma.product.findUnique({ where: { id: productId } });
-    if (!product || !product.isActive) throw new HttpError("Product not found", 404, "PRODUCT_NOT_FOUND");
+    return product && product.isActive ? product : null;
+}
+
+// The most of this product a cart may hold, if it asks for `quantity`
+function allowedQuantity(product, quantity) {
+    return Math.min(quantity, product.stock, MAX_PER_PRODUCT);
+}
+
+// The 20 limit for a set quantity is checked by quantitySchema before this runs
+async function sellable(productId, quantity) {
+    const product = await activeProduct(productId);
+    if (!product) throw new HttpError("Product not found", 404, "PRODUCT_NOT_FOUND");
     if (product.stock < quantity) {
         const message = product.stock === 0 ? `Sorry, ${product.name} is out of stock` : `Only ${product.stock} left in stock`;
         throw new HttpError(message, 409, "NOT_ENOUGH_STOCK");
@@ -53,11 +69,11 @@ export async function clearCart(userId) {
 // After sign in, the browser's items join the saved cart (never more than the stock, or 20)
 export async function mergeCart(userId, items) {
     for (const { productId, quantity } of items) {
-        const product = await prisma.product.findUnique({ where: { id: productId } });
-        if (!product || !product.isActive || product.stock === 0) continue;
+        const product = await activeProduct(productId);
+        if (!product || product.stock === 0) continue;
         const key = { userId_productId: { userId, productId } };
         const saved = await prisma.cartItem.findUnique({ where: key });
-        const wanted = Math.min((saved?.quantity ?? 0) + quantity, product.stock, 20);
+        const wanted = allowedQuantity(product, (saved?.quantity ?? 0) + quantity);
         await prisma.cartItem.upsert({ where: key, update: { quantity: wanted }, create: { userId, productId, quantity: wanted } });
     }
     return getCart(userId);
@@ -72,11 +88,11 @@ export async function reorder(userId, orderId) {
     if (order.status === "pending") throw new HttpError("Pay for this order first, or cancel it", 409, "ORDER_PENDING");
     const added = [], skipped = [];
     for (const item of order.items) {
-        const product = await prisma.product.findUnique({ where: { id: item.productId } });
-        if (!product || !product.isActive) { skipped.push({ name: item.productName, reason: "no longer sold" }); continue; }
+        const product = await activeProduct(item.productId);
+        if (!product) { skipped.push({ name: item.productName, reason: "no longer sold" }); continue; }
         const key = { userId_productId: { userId, productId: item.productId } };
         const have = (await prisma.cartItem.findUnique({ where: key }))?.quantity ?? 0;
-        const wanted = Math.min(have + item.quantity, product.stock, 20);
+        const wanted = allowedQuantity(product, have + item.quantity);
         if (wanted <= have) { skipped.push({ name: product.name, reason: product.stock === 0 ? "out of stock" : "no more in stock" }); continue; }
         await prisma.cartItem.upsert({ where: key, update: { quantity: wanted }, create: { userId, productId: item.productId, quantity: wanted } });
         added.push({ name: product.name, quantity: wanted - have });
