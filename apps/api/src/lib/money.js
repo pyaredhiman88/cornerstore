@@ -9,12 +9,12 @@ export function shippingFor(subtotal) {
     return 500;
 }
 
-// A discount is a whole-number percentage of the items subtotal only, never of shipping, rounded
-// down to whole cents so the shop never gives away a fraction of a cent. subtotal * percent is an
-// integer, so the division is the only step that can leave a fraction, and floor removes it.
+// A discount is a whole-number percentage of the items subtotal only, never of shipping.
 export function discountFor(subtotal, percent) {
     if (!percent) return 0;
-    return Math.floor((subtotal * percent) / 100);
+    const dollars = subtotal / 100;
+    const off = dollars * (percent / 100);
+    return Math.round(off * 100);
 }
 
 // Free shipping is judged on the subtotal before the discount. percent is already limited to
