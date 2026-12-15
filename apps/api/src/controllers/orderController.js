@@ -20,6 +20,7 @@ export async function exportCsv(req, res) {
 }
 
 export async function place(req, res) {
+    console.log("placing order", req.body);
     res.status(201).json(await placeOrder(req.user.id, req.valid));
 }
 

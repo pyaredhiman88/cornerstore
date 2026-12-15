@@ -27,6 +27,15 @@ describe("orders", () => {
         expect(res.body.error.code).toBe("PRICE_CHANGED");
     });
 
+    it("places an order with gift wrapping", async () => {
+        const maya = await loginAs("maya@example.com");
+        await maya.put(`/api/v1/cart/items/${BACKPACK}`).send({ quantity: 1 });
+        const res = await maya.post("/api/v1/orders").send({
+            addressId: MAYA_ADDRESS, expectedTotal: 5300, giftWrap: true, giftNote: "Happy birthday!", giftWrapFee: 300
+        });
+        expect(res.status).toBe(201);
+    });
+
     it("hides other people's orders", async () => {
         const maya = await loginAs("maya@example.com");
         const res = await maya.get("/api/v1/orders/3");   // Sam's order in the seed

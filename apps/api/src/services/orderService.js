@@ -28,12 +28,12 @@ export async function seedOrder(userId, items) {
 }
 
 // Four steps, all or none. Every query inside uses tx: one that doesn't runs outside, and a rollback can't undo it.
-export async function placeOrder(userId, { addressId, expectedTotal }) {
+export async function placeOrder(userId, { addressId, expectedTotal, giftWrap = false, giftNote, giftWrapFee = 300 }) {
     const placed = await prisma.$transaction(async (tx) => {
         const { discount, address, rows } = await loadCheckout(tx, userId, addressId);
         await takeStock(tx, rows);
-        const priced = priceOrder(rows, discount, expectedTotal);
-        return writeOrder(tx, userId, address, discount, priced);
+        const priced = priceOrder(rows, discount, expectedTotal, giftWrap, giftWrapFee);
+        return writeOrder(tx, userId, address, discount, { ...priced, giftWrap, giftNote });
     }).catch(err => {
         // P2002: two orders raced with the same code, and the unique rule on (user, code) let only one through
         if (err.code === "P2002") throw new HttpError("You have already used this discount code", 409, "DISCOUNT_ALREADY_USED");
@@ -75,13 +75,13 @@ async function takeStock(tx, rows) {
     }
 }
 
-function priceOrder(rows, discount, expectedTotal) {
+function priceOrder(rows, discount, expectedTotal, g, f) {
     const lines = rows.map(r => ({
         productId: r.productId, name: r.product.name, price: r.product.priceCents, quantity: r.quantity
     }));
     const subtotal = cartSubtotal(lines);
     const discountCents = discount ? discountFor(subtotal, discount.percent) : 0;
-    const total = orderTotal(subtotal, discountCents);
+    const total = orderTotal(subtotal + (g ? f : 0), discountCents);
     // the browser's total is a question, never an amount: compare it, don't use it
     if (total !== expectedTotal) {
         throw new HttpError("The price of an item in your cart has changed. Please review your order.", 409, "PRICE_CHANGED");
@@ -89,11 +89,12 @@ function priceOrder(rows, discount, expectedTotal) {
     return { lines, discountCents, total };
 }
 
-async function writeOrder(tx, userId, address, discount, { lines, discountCents, total }) {
+async function writeOrder(tx, userId, address, discount, { lines, discountCents, total, giftWrap, giftNote }) {
     const order = await tx.order.create({
         data: {
             userId, status: "pending", totalCents: total,
             discountCode: discount?.code ?? null, discountPercent: discount?.percent ?? null, discountCents,
+            giftWrap, giftNote: giftWrap ? giftNote : null,
             shipName: address.fullName, shipLine1: address.line1, shipLine2: address.line2,
             shipCity: address.city, shipPostcode: address.postcode, shipCountry: address.country
         }

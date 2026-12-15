@@ -42,6 +42,7 @@ export async function getAdminOrder(id) {
     return {
         ...toPublicOrder(o),
         customer: { name: o.user.name, email: o.user.email },
+        giftWrap: o.giftWrap, giftNote: o.giftNote,
         payment: o.payments[0] ? { status: o.payments[0].status, reference: o.payments[0].providerId } : null,
         history: o.events.map(e => ({ from: e.fromStatus, to: e.toStatus, by: who(e.byUserId), at: e.createdAt })),
         allowedNext: allowedNext(o.status)
