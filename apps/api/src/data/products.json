@@ -1,0 +1,68 @@
+[
+  {
+    "id": 1,
+    "name": "Laptop",
+    "price": 120000,
+    "onSale": false,
+    "image": "/images/laptop.jpg",
+    "category": "tech",
+    "description": "A light 14 inch laptop with a full day of battery.",
+    "stock": 4,
+    "imageAlt": "Silver laptop, open, on a dark desk"
+  },
+  {
+    "id": 2,
+    "name": "Headphones",
+    "price": 8900,
+    "onSale": false,
+    "image": "/images/headphones.jpg",
+    "category": "tech",
+    "description": "Over-ear headphones that fold flat for travel.",
+    "stock": 12,
+    "imageAlt": "Black over-ear headphones lying on a wooden table"
+  },
+  {
+    "id": 3,
+    "name": "Backpack",
+    "price": 4500,
+    "onSale": true,
+    "image": "/images/backpack.jpg",
+    "category": "travel",
+    "description": "A waterproof backpack with a padded laptop sleeve.",
+    "stock": 0,
+    "imageAlt": "Green canvas backpack with leather straps"
+  },
+  {
+    "id": 4,
+    "name": "Desk Lamp",
+    "price": 3500,
+    "onSale": false,
+    "image": "/images/lamp.jpg",
+    "category": "home",
+    "description": "A warm reading lamp with a weighted base.",
+    "stock": 9,
+    "imageAlt": "Brass table lamp with a cream shade beside old books"
+  },
+  {
+    "id": 5,
+    "name": "Coffee Mug",
+    "price": 1200,
+    "onSale": false,
+    "image": "/images/mug.jpg",
+    "category": "home",
+    "description": "A large stoneware mug that keeps coffee warm.",
+    "stock": 30,
+    "imageAlt": "Hand-glazed blue and brown pottery mug"
+  },
+  {
+    "id": 6,
+    "name": "Sneakers",
+    "price": 7000,
+    "onSale": false,
+    "image": "/images/sneakers.jpg",
+    "category": "travel",
+    "description": "Light running shoes for city streets.",
+    "stock": 7,
+    "imageAlt": "White high-top canvas sneakers with red and yellow stripes"
+  }
+]

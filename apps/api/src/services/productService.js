@@ -1,0 +1,66 @@
+import { prisma } from "../db.js";
+import { stockLabel } from "../lib/stockLabel.js";
+import { HttpError } from "../lib/HttpError.js";
+import { reviewPage, reviewSummary } from "./reviewService.js";
+
+const SORT_FIELD = { name: "name", price: "priceCents", createdAt: "createdAt" };
+
+// Only the columns toPublicProduct needs (plus isActive for the 404 check), so internal
+// columns such as costCents and supplierNote are never read from the database
+const PUBLIC_COLUMNS = {
+    id: true, slug: true, name: true, priceCents: true, onSale: true, image: true, imageAlt: true, description: true,
+    stock: true, isActive: true, category: { select: { slug: true } }
+};
+
+export function toPublicProduct(p) {
+    return {
+        id: p.id, slug: p.slug, name: p.name, price: p.priceCents, onSale: p.onSale, image: p.image, imageAlt: p.imageAlt,
+        category: p.category?.slug ?? null, description: p.description, inStock: p.stock > 0, stockLabel: stockLabel(p.stock)
+    };
+}
+
+export async function listProducts({ filters, sort, page, limit, applied }) {
+    const where = { isActive: true };
+    if (filters.q) where.name = { contains: filters.q, mode: "insensitive" };
+    if (filters.category) where.category = { slug: filters.category };
+    if (filters.onSale) where.onSale = true;
+    if (filters.minPrice !== undefined || filters.maxPrice !== undefined) {
+        where.priceCents = { gte: filters.minPrice, lte: filters.maxPrice };
+    }
+    const orderBy = sort ? [{ [SORT_FIELD[sort.field]]: sort.order }, { id: "asc" }]
+                         : { id: "asc" };
+
+    const [products, total] = await Promise.all([
+        prisma.product.findMany({
+            where, orderBy, skip: (page - 1) * limit, take: limit, include: { category: true }
+        }),
+        prisma.product.count({ where })
+    ]);
+    const items = products.map(p => {
+        const { description, inStock, ...item } = toPublicProduct(p);
+        return item;
+    });
+    return { applied, items, total, page, pages: Math.ceil(total / limit) };
+}
+
+
+export async function getProductBySlug(slug) {
+    const product = await prisma.product.findUnique({ where: { slug }, select: PUBLIC_COLUMNS });
+    if (!product || !product.isActive) throw new HttpError("Product not found", 404, "PRODUCT_NOT_FOUND");
+    return toPublicProduct(product);
+}
+
+export async function getProduct(id) {
+    const product = await prisma.product.findUnique({ where: { id }, select: PUBLIC_COLUMNS });
+    if (!product || !product.isActive) throw new HttpError("Product not found", 404, "PRODUCT_NOT_FOUND");
+    return toPublicProduct(product);
+}
+
+// Everything the product page needs in one request: the product, its review totals
+// and the first page of reviews. The rest come from /products/:id/reviews?cursor=...
+export async function getProductPage(id, { limit }) {
+    const [product, summary, reviews] = await Promise.all([
+        getProduct(id), reviewSummary(id), reviewPage(id, { limit })
+    ]);
+    return { product, reviews: { ...summary, ...reviews } };
+}
