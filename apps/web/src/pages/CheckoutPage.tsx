@@ -24,6 +24,8 @@ function CheckoutPage() {
     const [placing, setPlacing] = useState(false);
     const [notice, setNotice] = useState("");
     const [placed, setPlaced] = useState<{ id: number; total: number } | null>(null);
+    const [gw, setGw] = useState(false);
+    const [note, setNote] = useState("");
     // the server checks the cart against the database every time the page asks
     const load = useCallback(async () => {
         try {
@@ -51,7 +53,9 @@ function CheckoutPage() {
         setPlacing(true);
         setNotice("");
         try {
-            setPlaced(await api("/orders", { method: "POST", body: { addressId, expectedTotal: review.total } }));
+            setPlaced(await api("/orders", { method: "POST", body: {
+                addressId, expectedTotal: review.total + (gw ? 300 : 0), giftWrap: gw, giftNote: note, giftWrapFee: 300
+            } }));
             useCartStore.getState().clear();
         } catch (err) {
             // sold out, or a changed price: say what happened, and show the fresh state from the server
@@ -110,6 +114,19 @@ function CheckoutPage() {
                         </label>
                     ))}
                 </fieldset>
+                <fieldset>
+                    <legend>Gift wrapping</legend>
+                    <label className="block">
+                        <input type="checkbox" checked={gw} onChange={() => setGw(true)} /> Gift wrap this order ($3.00)
+                    </label>
+                    {gw && (
+                        <label className="block">
+                            Gift note (optional)
+                            <textarea value={note} onChange={e => setNote(e.target.value)} rows={3} />
+                        </label>
+                    )}
+                    {/* {gw && <p>Gift wrapping is free this month!</p>} */}
+                </fieldset>
             </section>
             <aside>
                 <h3>Order summary</h3>
@@ -120,7 +137,8 @@ function CheckoutPage() {
                     {review.discount && (
                         <><dt>Discount ({review.discount.code})</dt><dd>−{formatPrice(review.discount.amount)}</dd></>
                     )}
-                    <dt>Total</dt><dd>{formatPrice(review.total)}</dd>
+                    {gw && <><dt>Gift wrap</dt><dd>{formatPrice(300)}</dd></>}
+                    <dt>Total</dt><dd>{formatPrice(review.total + (gw ? 300 : 0))}</dd>
                 </dl>
                 <Button disabled={reason !== ""} loading={placing} onClick={placeOrder}>Place order</Button>
                 {reason && <p>{reason}</p>}

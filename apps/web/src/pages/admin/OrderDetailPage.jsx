@@ -68,6 +68,12 @@ function OrderDetailPage() {
                         </p>
                     )}
                     {order.payment && <p>Payment: {order.payment.status.replace("_", " ")}</p>}
+                    {order.giftWrap && (
+                        <div className="mt-4">
+                            <h4 className="font-bold">Gift wrap</h4>
+                            {order.giftNote && <p dangerouslySetInnerHTML={{ __html: order.giftNote }} />}
+                        </div>
+                    )}
                 </div>
             </div>
             <h3 className="mt-6 font-bold">History</h3>

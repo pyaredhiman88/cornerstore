@@ -96,6 +96,8 @@ model Order {
   discountCode    String? @map("discount_code")
   discountPercent Int?    @map("discount_percent")
   discountCents   Int     @default(0) @map("discount_cents")
+  giftWrap     Boolean @default(false) @map("gift_wrap")
+  giftNote     String? @map("gift_note")
   events       OrderEvent[]
   payments     Payment[]
   createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
