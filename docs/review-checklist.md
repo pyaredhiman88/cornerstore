@@ -13,7 +13,7 @@ Small pull requests, one purpose each. Read in this order.
 - What happens when something fails: the request, the database, the payment?
 
 ## 3. Is it safe?
-- Routes, sign in or money: docs/security/checklist.md, every line.
+- Routes, sign in or money: apps/api/docs/security/checklist.md, every line.
 - Does it log anything private?
 - Does a response send more than the screen uses?
 - A new package: why, and did someone look at it?
