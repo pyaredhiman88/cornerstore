@@ -5,7 +5,7 @@ export function cartSubtotal(lines) {
 }
 
 export function shippingFor(subtotal) {
-    if (subtotal === 0 || subtotal >= 5000) return 0;
+    if (subtotal === 0 || subtotal > 5000) return 0;
     return 500;
 }
 
