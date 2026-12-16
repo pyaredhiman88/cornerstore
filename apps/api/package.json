@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "node --env-file=.env --watch src/server.js",
     "start": "node src/server.js",
-    "test": "vitest",
+    "test": "vitest run",
     "test:reset": "node --env-file=.env.test test/reset.js",
     "start:test": "node --env-file=.env.test src/server.js"
   },
