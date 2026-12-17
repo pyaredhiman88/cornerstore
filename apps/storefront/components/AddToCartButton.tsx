@@ -30,7 +30,7 @@ export default function AddToCartButton({ id, name }: { id: number; name: string
   }
   return (
     <>
-      <button type="button" onClick={add}>Add to cart</button>
+      <button type="button" onClick={add}>Add to basket</button>
       {/* read out by screen readers when it changes; a sighted customer sees the cart count change */}
       <p role="status" className="sr-only">{message}</p>
     </>
