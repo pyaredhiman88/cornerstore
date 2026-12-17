@@ -42,3 +42,21 @@ jobs:
           ssh -i deploy_key -o UserKnownHostsFile=known_hosts ubuntu@129.159.237.191 ${{ github.sha }}
       - name: Ask staging which commit it runs
         run: curl -fsS https://staging.129-159-237-191.sslip.io/api/version | grep ${{ github.sha }}
+
+  production:
+    needs: staging
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v7
+      - name: Deploy this commit to production
+        env:
+          DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
+        run: |
+          echo "${{ vars.SSH_KNOWN_HOSTS }}" > known_hosts
+          echo "$DEPLOY_KEY" > deploy_key && chmod 600 deploy_key
+          ssh -i deploy_key -o UserKnownHostsFile=known_hosts ubuntu@129.159.237.191 ${{ github.sha }}
+      - name: Ask production which commit it runs
+        run: curl -fsS https://129-159-237-191.sslip.io/api/version | grep ${{ github.sha }}
+      - name: Smoke test the live shop
+        run: ./ops/smoke.sh
