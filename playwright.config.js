@@ -5,6 +5,9 @@ export default defineConfig({
     reporter: "html",
     // the browser tests share one test database: one test at a time
     workers: 1,
+    // on GitHub (CI is set to true there): try a failed test twice more, and refuse a leftover test.only
+    retries: process.env.CI ? 2 : 0,
+    forbidOnly: !!process.env.CI,
     use: {
         baseURL: "http://localhost:5173",
         trace: "on-first-retry"
