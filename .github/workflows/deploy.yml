@@ -49,7 +49,8 @@ jobs:
         if: failure()
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh issue create -R ${{ github.repository }} --title "Staging deploy rolled back" --body "Commit ${{ github.sha }} did not become healthy on staging, so staging went back to the image before it. The run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+        run: |
+          gh issue create -R ${{ github.repository }} --title "Staging deploy rolled back" --body "Commit ${{ github.sha }} did not become healthy on staging, so staging went back to the image before it. The run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
 
   production:
     needs: staging
