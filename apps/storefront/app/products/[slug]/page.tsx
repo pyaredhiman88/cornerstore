@@ -4,7 +4,6 @@ import { notFound } from "next/navigation";
 import Image from "next/image";
 import { getProductBySlug, getProducts } from "@/lib/products";
 import { formatPrice } from "../../../../shared/format";
-import AddToCartButton from "@/components/AddToCartButton";
 import Stock from "@/components/Stock";
 
 // The products to build ahead of time: the first page of the catalogue. Any other is built on its first visit
@@ -57,10 +56,10 @@ async function Product({ params }: { params: PageProps<"/products/[slug]">["para
         <h2>{product.name}</h2>
         <p><strong>{formatPrice(product.price)}</strong></p>
         <p>{product.description}</p>
-        <Suspense fallback={<p className="h-6 w-28 rounded bg-line" />}>
-          <Stock id={product.id} />
+        {/* the button goes with the stock line: nobody can add what's sold out */}
+        <Suspense fallback={<><p className="h-6 w-28 rounded bg-line" /><button type="button" disabled>Add to cart</button></>}>
+          <Stock id={product.id} name={product.name} />
         </Suspense>
-        <AddToCartButton id={product.id} name={product.name} />
       </div>
     </section>
   );

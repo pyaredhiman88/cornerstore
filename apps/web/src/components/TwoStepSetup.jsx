@@ -37,9 +37,9 @@ function TwoStepSetup({ on, onChange }) {
 
     return (
         <div>
-            <h3>Two step sign in</h3>
+            <h3>Two-step sign-in</h3>
             <p>{on ? "On: after your password, we ask for a code from your app." : "Off."}</p>
-            {!on && !qr && <Button onClick={start}>Set up two step sign in</Button>}
+            {!on && !qr && <Button onClick={start}>Set up two-step sign-in</Button>}
             {qr && <img src={qr} alt="QR code for your authenticator app" width="200" height="200" />}
             {(qr || on) && (
                 <>
@@ -48,7 +48,7 @@ function TwoStepSetup({ on, onChange }) {
                     {qr && <Button onClick={turnOn}>Turn it on</Button>}
                     {on && (
                         <Button variant="secondary"
-                            onClick={() => send("/auth/two-step/disable", "Two step sign in is off.")}>
+                            onClick={() => send("/auth/two-step/disable", "Two-step sign-in is off.")}>
                             Turn it off
                         </Button>
                     )}

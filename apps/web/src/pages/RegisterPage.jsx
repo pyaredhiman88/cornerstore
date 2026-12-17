@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { useLocation, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import Field from "../components/ui/Field";
+import Button from "../components/ui/Button";
 import useForm from "../hooks/useForm";
 import usePageTitle from "../hooks/usePageTitle";
 import { useAuthStore } from "../stores/authStore";
@@ -35,8 +36,9 @@ function RegisterPage() {
             <Field label="Email" type="email" {...form.field("email")} />
             <Field label="Password" type="password" autoComplete="new-password" {...form.field("password")} />
             <Field label="Confirm password" type="password" autoComplete="new-password" {...form.field("confirm")} />
-            <button type="submit" disabled={form.submitting}>Create account</button>
+            <Button type="submit" loading={form.submitting}>Create account</Button>
             {message && <p role="status">{message}</p>}
+            <p>Already have an account? <Link to="/login" state={location.state}>Sign in</Link></p>
         </form>
     );
 }

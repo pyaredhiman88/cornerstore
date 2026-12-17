@@ -22,6 +22,8 @@ export default defineConfig({
     // the API serves uploaded images: in development, the dev server passes /uploads on to it
     proxy: {
       "/uploads": "http://localhost:3000",
+      // the storefront's browser code calls the API on this same address, as it does in production
+      "/api": "http://localhost:3000",
       // the storefront's pages: one address for both apps in development, like one domain in production
       "^/($|sale($|\\?)|products/|categories/|_next/|__nextjs|sitemap\\.xml|robots\\.txt)": { target: "http://localhost:3001", ws: true }
     }

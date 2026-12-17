@@ -16,12 +16,11 @@ import OrderPage from "./pages/OrderPage";
 import RequireAuth from "./components/RequireAuth";
 import RequireAdmin from "./components/RequireAdmin";
 import { useAuthStore } from "./stores/authStore";
-import ContactForm from "./practice/ContactForm";
-import TailwindCard from "./practice/TailwindCard";
 import useLocalStorage from "./hooks/useLocalStorage";
 
 const CheckoutPage = lazy(() => import("./pages/CheckoutPage"));
-const StyleGuidePage = lazy(() => import("./pages/StyleGuidePage"));
+// development only: a production build leaves the style guide's code out entirely
+const StyleGuidePage = import.meta.env.DEV ? lazy(() => import("./pages/StyleGuidePage")) : null;
 // The admin's code is fetched only when someone opens /admin
 const AdminLayout = lazy(() => import("./pages/admin/AdminLayout"));
 const DashboardPage = lazy(() => import("./pages/admin/DashboardPage"));
@@ -54,9 +53,8 @@ function App() {
                     <Route path="/login" element={<LoginPage />} />
                     <Route path="/register" element={<RegisterPage />} />
                     <Route path="/reset-password" element={<ResetPasswordPage />} />
-                    <Route path="/practice" element={<ContactForm />} />
-                    <Route path="/practice/tailwind" element={<TailwindCard />} />
-                    <Route path="/styleguide" element={<StyleGuidePage />} />
+                    {/* for us, while building: a production build doesn't have it, so customers get the 404 */}
+                    {import.meta.env.DEV && <Route path="/styleguide" element={<StyleGuidePage />} />}
                     <Route path="*" element={<NotFoundPage />} />
                 </Route>
                 <Route path="/admin" element={<RequireAdmin><AdminLayout /></RequireAdmin>}>

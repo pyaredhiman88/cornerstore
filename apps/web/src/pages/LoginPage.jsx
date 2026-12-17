@@ -20,13 +20,13 @@ function validateLogin(values) {
 // What the server's Google callback sends back in ?error=
 const GOOGLE_ERRORS = {
     "google-failed": "Sign in with Google didn't work. Please try again.",
-    "google-link": "That email already has an account. Log in with your password to connect Google.",
+    "google-link": "That email already has an account. Sign in with your password to connect Google.",
     "bad-link": "That confirmation link didn't work. It may have expired.",
-    "old-link": "That sign in link has expired or was already used. Ask for a new one below."
+    "old-link": "That sign-in link has expired or was already used. Ask for a new one below."
 };
 
 function LoginPage() {
-    usePageTitle("Log in");
+    usePageTitle("Sign in");
     const [params] = useSearchParams();
     const [message, setMessage] = useState(GOOGLE_ERRORS[params.get("error")] ?? "");
     const [step, setStep] = useState(params.get("step") === "code" ? "code" : "password");
@@ -61,10 +61,10 @@ function LoginPage() {
     }
     return (
         <form onSubmit={form.handleSubmit} noValidate>
-            <h2>Log in</h2>
+            <h2>Sign in</h2>
             <Field label="Email" type="email" {...form.field("email")} />
             <Field label="Password" type="password" autoComplete="current-password" {...form.field("password")} />
-            <Button type="submit" loading={form.submitting}>Log in</Button>
+            <Button type="submit" loading={form.submitting}>Sign in</Button>
             <a
                 className="ml-3 rounded-lg border-2 border-brand px-4 py-2 font-semibold text-brand"
                 href={import.meta.env.VITE_API_URL + "/api/v1/auth/google"}
