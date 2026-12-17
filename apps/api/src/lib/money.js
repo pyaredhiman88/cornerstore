@@ -4,9 +4,13 @@ export function cartSubtotal(lines) {
     return lines.reduce((sum, line) => sum + line.price * line.quantity, 0);
 }
 
+// Free shipping from fifty dollars; otherwise five
+export const FREE_SHIPPING_FROM = 5000;
+export const SHIPPING_FEE = 500;
+
 export function shippingFor(subtotal) {
-    if (subtotal === 0 || subtotal >= 5000) return 0;
-    return 500;
+    if (subtotal === 0 || subtotal >= FREE_SHIPPING_FROM) return 0;
+    return SHIPPING_FEE;
 }
 
 // A discount is a whole-number percentage of the items subtotal only, never of shipping.
