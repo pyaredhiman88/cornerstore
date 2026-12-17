@@ -1,0 +1,27 @@
+{$SITE_HOST} {
+  encode zstd gzip
+
+  # the storefront's pages: Next.js
+  @storefront path / /sale /sale/* /products/* /categories/* /_next/* /sitemap.xml /robots.txt
+  handle @storefront {
+    reverse_proxy storefront:3001
+  }
+
+  # the API: its routes, its live updates, its uploaded photos
+  handle /api/* {
+    reverse_proxy api:3000
+  }
+  handle /ws {
+    reverse_proxy api:3000
+  }
+  handle /uploads/* {
+    reverse_proxy api:3000
+  }
+
+  # everything else: the shop's files
+  handle {
+    root * /srv
+    try_files {path} /index.html
+    file_server
+  }
+}

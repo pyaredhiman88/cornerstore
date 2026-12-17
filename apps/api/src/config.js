@@ -17,7 +17,13 @@ const envSchema = z.object({
     TOTP_KEY: z.string().regex(/^[0-9a-f]{64}$/, "TOTP_KEY must be 64 hex characters"),
     STOREFRONT_URL: z.url(),
     REVALIDATE_SECRET: z.string().min(32, "REVALIDATE_SECRET must be at least 32 characters"),
-    FIREBASE_SERVICE_ACCOUNT: z.string().optional()
+    FIREBASE_SERVICE_ACCOUNT: z.string().optional(),
+    // photo storage: set on the server (Garage); left out on our laptops, where photos stay in the uploads folder
+    S3_ENDPOINT: z.url().optional(),
+    S3_REGION: z.string().default("garage"),
+    S3_BUCKET: z.string().default("photos"),
+    S3_ACCESS_KEY: z.string().optional(),
+    S3_SECRET_KEY: z.string().optional()
 });
 
 const result = envSchema.safeParse(process.env);
