@@ -149,7 +149,7 @@ export async function exportMyOrdersCsv(userId) {
 
 // One order, and only if it's theirs: id and user in the same query
 export async function getMyOrder(userId, id) {
-    const order = await prisma.order.findFirst({ where: { id }, include: { items: { orderBy: { productId: "asc" } } } });
+    const order = await prisma.order.findFirst({ where: { id, userId }, include: { items: { orderBy: { productId: "asc" } } } });
     if (!order) throw new HttpError("No such order", 404, "ORDER_NOT_FOUND");
     return toPublicOrder(order);
 }
