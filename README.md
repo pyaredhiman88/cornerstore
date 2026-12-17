@@ -61,6 +61,7 @@ You'll need Node 26 and PostgreSQL.
 cd apps/api
 npm ci
 cp .env.example .env   # then fill in your own values
+# at least DATABASE_URL (your own user and a new database name) and TOTP_KEY (openssl rand -hex 32)
 npm run db:migrate     # generate the Prisma client and apply the migrations
 npm run db:seed        # sample products, customers and an admin
 npm run dev
