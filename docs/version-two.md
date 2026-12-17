@@ -58,3 +58,15 @@ and the storefront's browser calls to `undefined/api/v1`.
 20. **"Cornerstore" in the header isn't a link home**, in either app; "Back to top" shows on short pages.
 21. **An unreachable page.** The web app's `/products/:id` (`ProductPage.tsx`) expects a number, but every product link uses
     the slug and goes to the storefront.
+
+## Admin
+
+22. **A paid order can say "Payment: pending".** The admin order page (`OrderDetailPage.jsx`) shows `payments[0]`, and
+    `getAdminOrder` in `apps/api/src/services/adminOrderService.js` loads payments in no set order. Every "Pay now" creates
+    a new payment, so when a customer retries, the page shows the first, abandoned attempt. Show the latest one (or all of them).
+
+## Email
+
+23. **No email is sent.** Password reset links (`resetService.js`), sign-in links (`linkRoutes.js`) and email confirmation
+    links (`authController.js`) are written to the server log outside production, and go nowhere in production. A customer
+    who forgets their password can't get back in.
