@@ -13,7 +13,10 @@ class LongList extends StatelessWidget {
       appBar: AppBar(title: Text('5000 products')),
       body: ListView.builder(
         itemCount: many.length,
-        itemBuilder: (context, i) => ListTile(title: Text('${i + 1}. ${many[i].name}'), subtitle: Text(many[i].priceLabel)),
+        itemBuilder: (context, i) => ListTile(
+          title: Text('${i + 1}. ${many[i].name}'),
+          subtitle: Text(many[i].priceLabel),
+        ),
       ),
     );
   }

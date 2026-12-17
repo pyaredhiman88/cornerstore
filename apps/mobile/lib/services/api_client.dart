@@ -17,10 +17,16 @@ class ApiException implements Exception {
 class ApiClient {
   static const baseUrl = String.fromEnvironment('API_URL');
   // the pictures' address: a build setting too (the emulator's address only while developing)
-  static const imagesUrl = String.fromEnvironment('IMAGES_URL', defaultValue: 'http://10.0.2.2:8080');
+  static const imagesUrl = String.fromEnvironment(
+    'IMAGES_URL',
+    defaultValue: 'http://10.0.2.2:8080',
+  );
 
   // The phone's own plain-HTTP rules don't cover Dart's networking: a release build refuses plain HTTP itself
-  static void checkAddresses({bool release = kReleaseMode, List<String> urls = const [baseUrl, imagesUrl]}) {
+  static void checkAddresses({
+    bool release = kReleaseMode,
+    List<String> urls = const [baseUrl, imagesUrl],
+  }) {
     for (final url in urls) {
       if (release && !url.startsWith('https://')) {
         throw StateError('A release build needs https addresses, not "$url"');
