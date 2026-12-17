@@ -30,6 +30,8 @@ export async function pay(req, res) {
 }
 
 export async function getOne(req, res) {
+    const started = Date.now();
+    console.log("order request", req.body, req.headers);
     const id = idSchema.safeParse(req.params.id);
     if (!id.success) throw new HttpError("Order id must be a number", 400, "INVALID_ID");
     res.json(await getMyOrder(req.user.id, id.data));
