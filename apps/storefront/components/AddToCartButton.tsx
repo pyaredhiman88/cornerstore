@@ -1,11 +1,10 @@
 "use client";
 import { useState } from "react";
 import { readCart, writeCart } from "../../shared/cart";
+import { BROWSER_API as API } from "@/lib/browser-api";
 
-const API = process.env.NEXT_PUBLIC_API_URL + "/api/v1";
-
-// Only the id crosses from the server: never a whole database row
-export default function AddToCartButton({ id, name }: { id: number; name: string }) {
+// Only the id crosses from the server: never a whole database row. soldOut: nothing left, so the button is off
+export default function AddToCartButton({ id, name, soldOut = false }: { id: number; name: string; soldOut?: boolean }) {
   const [message, setMessage] = useState("");
   async function add() {
     const items = readCart();
@@ -30,7 +29,7 @@ export default function AddToCartButton({ id, name }: { id: number; name: string
   }
   return (
     <>
-      <button type="button" onClick={add}>Add to cart</button>
+      <button type="button" onClick={add} disabled={soldOut}>{soldOut ? "Out of stock" : "Add to cart"}</button>
       {/* read out by screen readers when it changes; a sighted customer sees the cart count change */}
       <p role="status" className="sr-only">{message}</p>
     </>

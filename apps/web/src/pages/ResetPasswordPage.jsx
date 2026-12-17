@@ -31,7 +31,7 @@ function ResetPasswordPage() {
                 autoComplete={token ? "new-password" : "email"} value={value} onChange={e => setValue(e.target.value)} />}
             {!done && <Button onClick={send}>{token ? "Save new password" : "Email me a reset link"}</Button>}
             {message && <p role="status">{message}</p>}
-            {done && <Link to="/login">Log in</Link>}
+            {done && <Link to="/login">Sign in</Link>}
         </div>
     );
 }
