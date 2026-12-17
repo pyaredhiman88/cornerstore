@@ -2,6 +2,7 @@ import { listMyOrders, getMyOrder, placeOrder, cancelOrder, exportMyOrdersCsv } 
 import { startPayment } from "../services/paymentService.js";
 import { idSchema } from "../schemas/productSchemas.js";
 import { HttpError } from "../lib/HttpError.js";
+import { prisma } from "../db.js";
 import { events, eventsAfter } from "../lib/events.js";
 
 export async function list(req, res) {
@@ -66,4 +67,13 @@ export async function streamEvents(req, res) {
         events.off("order.status", send);
         clearInterval(heartbeat);
     });
+}
+
+// The invoice for one order: what was bought, what it cost, and where it went
+export async function invoice(req, res) {
+    const id = idSchema.safeParse(req.params.id);
+    if (!id.success) throw new HttpError("Order id must be a number", 400, "INVALID_ID");
+    const order = await prisma.order.findUnique({ where: { id: id.data }, include: { items: true } });
+    if (!order) throw new HttpError("No such order", 404, "ORDER_NOT_FOUND");
+    res.json({ number: order.id, placedAt: order.createdAt, items: order.items, total: order.totalCents, shipTo: order.shipName });
 }

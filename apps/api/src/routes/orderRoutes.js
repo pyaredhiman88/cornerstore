@@ -1,5 +1,5 @@
 import express from "express";
-import { list, getOne, place, pay, cancel, streamEvents, exportCsv } from "../controllers/orderController.js";
+import { list, getOne, place, pay, cancel, streamEvents, exportCsv, invoice } from "../controllers/orderController.js";
 import { requireUser } from "../middleware/requireUser.js";
 import { validate } from "../middleware/validate.js";
 import { exportLimit } from "../middleware/rateLimits.js";
@@ -15,6 +15,7 @@ orderRouter.get("/", requireUser, validate(orderListSchema, "query"), list);
 orderRouter.get("/export.csv", requireUser, exportLimit, exportCsv);
 orderRouter.get("/:id", requireUser, getOne);
 orderRouter.get("/:id/events", requireUser, streamEvents);
+orderRouter.get("/:id/invoice", requireUser, invoice);
 orderRouter.post("/", requireUser, validate(placeOrderSchema), place);
 orderRouter.post("/:id/pay", requireUser, pay);
 orderRouter.post("/:id/cancel", requireUser, cancel);
