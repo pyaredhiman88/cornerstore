@@ -68,6 +68,9 @@ v1.use("/admin", requireUser, requireRole("admin"), adminRouter);
 v1.post("/realtime/ticket", requireUser, (req, res) => res.json({ ticket: createTicket(req.user.id) }));
 app.use("/api/v1", v1);
 
+// which commit is running: after a deploy, the pipeline asks
+app.get("/api/version", (req, res) => res.json({ commit: process.env.GIT_SHA ?? "dev" }));
+
 // GraphQL: one read-only address for the catalogue, beside the REST routes
 app.all("/graphql", createHandler({ schema, rootValue, validationRules: [maxDepth(5)] }));
 
