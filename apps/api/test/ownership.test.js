@@ -8,7 +8,8 @@ import { listRoutes } from "./routes.js";
 // Every id in a path points at something shared (a product, the caller's own list), or at something owned
 const SHARED = ["/products/slug/:slug", "/products/:id", "/products/:id/stock/events", "/products/:id/page",
     "/products/:id/reviews", "/categories/:slug/products", "/auth/link/:token",
-    "/cart/items/:productId", "/wishlist/items/:productId", "/stock-alerts/:productId"];
+    "/cart/items/:productId", "/wishlist/items/:productId", "/stock-alerts/:productId",
+    "/uploads/:name"];   // product and review photos: public, anyone may see them
 
 // Owned: Maya (user 1) tries each on something of Sam's (user 2), and his row must not change. [path, his row, body, status]
 const order = () => prisma.order.findUnique({ where: { id: 3 } });

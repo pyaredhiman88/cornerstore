@@ -3,6 +3,7 @@ import cors from "cors";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
 import { config } from "./config.js";
+import { prisma } from "./db.js";
 import { requestId } from "./middleware/requestId.js";
 import { logRequests } from "./middleware/logRequests.js";
 import { notFound } from "./middleware/notFound.js";
@@ -20,7 +21,7 @@ import { stockAlertRouter } from "./routes/stockAlertRoutes.js";
 import { checkoutRouter } from "./routes/checkoutRoutes.js";
 import { vitalRouter } from "./routes/vitalRoutes.js";
 import { webhookRouter } from "./routes/webhookRoutes.js";
-import { UPLOADS } from "./services/imageService.js";
+import { read } from "./lib/storage.js";
 import { requireUser } from "./middleware/requireUser.js";
 import { requireRole } from "./middleware/requireRole.js";
 import { apiReference } from "@scalar/express-api-reference";
@@ -47,7 +48,12 @@ app.use(cors({ origin: config.CORS_ORIGIN, credentials: true }));
 app.use(generalLimit);
 // before express.json: the webhook needs its raw body
 // Uploaded images: their own path, served as files, and the browser must never guess another type
-app.use("/uploads", express.static(UPLOADS, { setHeaders: res => res.set("X-Content-Type-Options", "nosniff") }));
+// uploaded photos, from wherever storage keeps them
+app.get("/uploads/:name", async (req, res) => {
+    const file = await read(req.params.name);
+    if (!file) return res.status(404).end();
+    res.set({ "Content-Type": file.type, "X-Content-Type-Options": "nosniff", "Cache-Control": "public, max-age=31536000, immutable" }).send(file.body);
+});
 app.use("/api/v1/webhooks", webhookRouter);
 app.use(express.json());
 app.use(cookieParser());
@@ -70,6 +76,16 @@ app.use("/api/v1", v1);
 
 // which commit is running: after a deploy, the pipeline asks
 app.get("/api/version", (req, res) => res.json({ commit: process.env.GIT_SHA ?? "dev" }));
+
+// Is the API alive, and can it reach its database? For Docker's healthcheck, and for us.
+app.get("/api/healthz", async (req, res) => {
+    try {
+        await prisma.$queryRaw`SELECT 1`;
+        res.json({ ok: true });
+    } catch {
+        res.status(503).json({ ok: false, error: "database unreachable" });
+    }
+});
 
 // GraphQL: one read-only address for the catalogue, beside the REST routes
 app.all("/graphql", createHandler({ schema, rootValue, validationRules: [maxDepth(5)] }));

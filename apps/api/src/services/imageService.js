@@ -1,11 +1,10 @@
 import sharp from "sharp";
 import crypto from "node:crypto";
-import fs from "node:fs/promises";
-import path from "node:path";
+import { save, remove } from "../lib/storage.js";
+export { UPLOADS } from "../lib/storage.js";   // the upload tests read the saved files from here
 import { prisma } from "../db.js";
 import { HttpError } from "../lib/HttpError.js";
 
-export const UPLOADS = path.resolve("uploads");
 const ALLOWED = ["jpeg", "png", "webp"];
 // at most 25 megapixels: a small file can claim a huge picture, and opening it costs us memory and time
 const MAX_PIXELS = 25_000_000;
@@ -33,17 +32,16 @@ async function storeImage(file) {
         .resize({ width: 1200, height: 1200, fit: "inside", withoutEnlargement: true })
         .webp({ quality: 82 })
         .toBuffer({ resolveWithObject: true });
-    // 4. our name, our extension. 5. into the uploads folder
+    // 4. our name, our extension. 5. into storage
     const name = crypto.randomUUID() + ".webp";
-    await fs.mkdir(UPLOADS, { recursive: true });
-    await fs.writeFile(path.join(UPLOADS, name), data);
+    await save(name, data, "image/webp");
     return { name, info };
 }
 
 // A review's photo: the same checks as a product image. Returns its path, and a way to take it back
 export async function storeReviewPhoto(file) {
     const { name } = await storeImage(file);
-    return { path: "/uploads/" + name, remove: () => fs.rm(path.join(UPLOADS, name), { force: true }) };
+    return { path: "/uploads/" + name, remove: () => remove(name) };
 }
 
 export async function saveProductImage(productId, file, alt, byUserId) {

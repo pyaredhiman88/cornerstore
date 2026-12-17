@@ -12,6 +12,7 @@
     "start:test": "node --env-file=.env.test src/server.js"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1192.0",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "@scalar/express-api-reference": "^0.10.43",
@@ -33,6 +34,7 @@
     "pino": "^10.4.0",
     "qrcode": "^1.5.4",
     "sharp": "^0.35.6",
+    "slugify": "^1.6.6",
     "stripe": "^23.2.0",
     "ws": "^8.23.1",
     "zod": "^4.6.7"
