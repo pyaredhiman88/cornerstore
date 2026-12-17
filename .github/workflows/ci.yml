@@ -101,7 +101,8 @@ jobs:
           --health-retries 10
     env:
       DATABASE_URL: postgres://postgres:postgres@localhost:5432/cornerstore_test
-      # the storefront's settings (made-up test values, like the API's .env.test)
+      # the web app's and the storefront's settings (made-up test values, like the API's .env.test)
+      VITE_API_URL: http://localhost:3000
       API_URL: http://localhost:3000
       NEXT_PUBLIC_API_URL: http://localhost:3000
       SITE_URL: http://localhost:5173
