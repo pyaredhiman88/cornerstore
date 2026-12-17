@@ -18,6 +18,7 @@ services:
       - db-data:/var/lib/postgresql
 
   api:
+    image: ghcr.io/pyaredhiman88/cornerstore-api:${API_TAG:-local}
     build:
       context: ./apps
       dockerfile: api/Dockerfile
@@ -62,6 +63,7 @@ services:
     logging: *logging
     environment:
       SITE_HOST: 129-159-237-191.sslip.io
+      STAGING_HOST: staging.129-159-237-191.sslip.io
     ports:
       - "80:80"
       - "443:443"
@@ -86,8 +88,38 @@ services:
       SHOP_ENV: production
     depends_on: [api]
 
+  # staging: a second copy of the API, with its own database, where every merge goes first
+  staging-db:
+    image: postgres:18
+    profiles: [staging]
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      POSTGRES_USER: cornerstore
+      POSTGRES_PASSWORD: ${STAGING_DB_PASSWORD}
+      POSTGRES_DB: cornerstore_staging
+    volumes:
+      - staging-db-data:/var/lib/postgresql
+
+  staging-api:
+    image: ghcr.io/pyaredhiman88/cornerstore-api:${STAGING_TAG:-none}
+    profiles: [staging]
+    restart: unless-stopped
+    logging: *logging
+    env_file: .env.staging
+    environment:
+      DATABASE_URL: postgresql://cornerstore:${STAGING_DB_PASSWORD}@staging-db:5432/cornerstore_staging
+    depends_on: [staging-db]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/api/healthz').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+
 volumes:
   db-data:
   caddy-data:
   storage-meta:
   storage-data:
+  staging-db-data:

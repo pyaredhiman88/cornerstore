@@ -27,3 +27,18 @@ jobs:
           build-args: GIT_SHA=${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  staging:
+    needs: image
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - name: Deploy this commit to staging
+        env:
+          DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
+        run: |
+          echo "${{ vars.SSH_KNOWN_HOSTS }}" > known_hosts
+          echo "$DEPLOY_KEY" > deploy_key && chmod 600 deploy_key
+          ssh -i deploy_key -o UserKnownHostsFile=known_hosts ubuntu@129.159.237.191 ${{ github.sha }}
+      - name: Ask staging which commit it runs
+        run: curl -fsS https://staging.129-159-237-191.sslip.io/api/version | grep ${{ github.sha }}
