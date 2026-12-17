@@ -1,6 +1,6 @@
 import { describe, expect, it, test } from "vitest";
 import assert from "node:assert/strict";
-import { cartSubtotal, discountFor, orderTotal, shippingFor } from "../src/lib/money.js";
+import { cartSubtotal, discountFor, freeShippingRemaining, orderTotal, shippingFor } from "../src/lib/money.js";
 
 test("rounds down, not to nearest: 15% of 4265 is 639, not 640", () => {
     assert.equal(discountFor(4265, 15), 639);
@@ -88,6 +88,21 @@ describe("shippingFor", () => {
     });
     it("is free over fifty", () => {
         expect(shippingFor(5001)).toBe(0);
+    });
+});
+
+describe("freeShippingRemaining", () => {
+    it("is zero for an empty cart, which shows no message", () => {
+        expect(freeShippingRemaining(0)).toBe(0);
+    });
+    it("needs one cent more at 4999", () => {
+        expect(freeShippingRemaining(4999)).toBe(1);
+    });
+    it("is zero at exactly fifty dollars", () => {
+        expect(freeShippingRemaining(5000)).toBe(0);
+    });
+    it("is zero over fifty, never negative", () => {
+        expect(freeShippingRemaining(8000)).toBe(0);
     });
 });
 

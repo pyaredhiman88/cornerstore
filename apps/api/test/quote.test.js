@@ -18,3 +18,14 @@ describe("a guest's cart, priced by the server", () => {
         expect(res.body.items).toEqual([]);
     });
 });
+
+describe("how far a cart is from free shipping", () => {
+    it("a mug alone needs thirty eight dollars more", async () => {
+        const res = await request(app).post("/api/v1/cart/quote").send({ items: [{ productId: 5, quantity: 1 }] });
+        expect(res.body.freeShippingRemaining).toBe(3800);
+    });
+    it("headphones alone ship free", async () => {
+        const res = await request(app).post("/api/v1/cart/quote").send({ items: [{ productId: 2, quantity: 1 }] });
+        expect(res.body.freeShippingRemaining).toBe(0);
+    });
+});

@@ -10,3 +10,4 @@ node_modules/
 
 # saved sign-ins for the browser tests
 e2e/.auth/
+.claude/settings.local.json

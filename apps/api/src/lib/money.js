@@ -1,12 +1,20 @@
-// The cart's money rules, the same ones the React cart uses: whole cents, and free shipping from
-// 5000 cents (fifty dollars), otherwise 500. On the server, these are the numbers that count.
+// The cart's money rules: whole cents, and free shipping from 5000 cents (fifty dollars), otherwise 500.
+// They live only here: the web cart shows the amounts the API sends (docs/review-notes.md, point 2).
 export function cartSubtotal(lines) {
     return lines.reduce((sum, line) => sum + line.price * line.quantity, 0);
 }
 
+const FREE_SHIPPING_FROM = 5000;
+
 export function shippingFor(subtotal) {
-    if (subtotal === 0 || subtotal >= 5000) return 0;
+    if (subtotal === 0 || subtotal >= FREE_SHIPPING_FROM) return 0;
     return 500;
+}
+
+// How many cents more the items need for free shipping: 0 once they ship free, and 0 for an empty cart
+export function freeShippingRemaining(subtotal) {
+    if (subtotal === 0) return 0;
+    return Math.max(0, FREE_SHIPPING_FROM - subtotal);
 }
 
 // A discount is a whole-number percentage of the items subtotal only, never of shipping.
