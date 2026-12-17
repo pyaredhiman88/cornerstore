@@ -32,6 +32,9 @@ jobs:
     needs: image
     runs-on: ubuntu-latest
     environment: staging
+    permissions:
+      contents: read
+      issues: write
     steps:
       - name: Deploy this commit to staging
         env:
@@ -42,6 +45,11 @@ jobs:
           ssh -i deploy_key -o UserKnownHostsFile=known_hosts ubuntu@129.159.237.191 ${{ github.sha }}
       - name: Ask staging which commit it runs
         run: curl -fsS https://staging.129-159-237-191.sslip.io/api/version | grep ${{ github.sha }}
+      - name: Tell a person
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh issue create -R ${{ github.repository }} --title "Staging deploy rolled back" --body "Commit ${{ github.sha }} did not become healthy on staging, so staging went back to the image before it. The run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
 
   production:
     needs: staging

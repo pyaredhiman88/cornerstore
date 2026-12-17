@@ -18,6 +18,9 @@ case "$ENVIRONMENT" in
   *) echo "unknown environment: $ENVIRONMENT"; exit 1 ;;
 esac
 
+# what runs now, in case the new one fails
+PREVIOUS=$(grep "^$VAR=" .env | cut -d= -f2 || true)
+
 # remember the tag where Compose reads it, then pull that image and start it
 grep -v "^$VAR=" .env > .env.new || true
 echo "$VAR=$TAG" >> .env.new && mv .env.new .env
@@ -25,10 +28,20 @@ docker compose pull --quiet "$SERVICE"
 docker compose up -d "$SERVICE"
 
 # wait until Docker's health check says yes
-for i in $(seq 1 36); do
-  STATUS=$(docker inspect -f '{{.State.Health.Status}}' "cornerstore-$SERVICE-1")
-  if [ "$STATUS" = healthy ]; then echo "$ENVIRONMENT is running $TAG"; exit 0; fi
-  sleep 5
-done
-echo "$ENVIRONMENT did not become healthy"
+healthy() {
+  for i in $(seq 1 36); do
+    [ "$(docker inspect -f '{{.State.Health.Status}}' "cornerstore-$SERVICE-1")" = healthy ] && return 0
+    sleep 5
+  done
+  return 1
+}
+if healthy; then echo "$ENVIRONMENT is running $TAG"; exit 0; fi
+
+# not healthy: put the previous image back, and still fail, so the pipeline shows red
+echo "$ENVIRONMENT did not become healthy. Rolling back to $PREVIOUS"
+[ -n "$PREVIOUS" ] || { echo "nothing to roll back to"; exit 1; }
+grep -v "^$VAR=" .env > .env.new || true
+echo "$VAR=$PREVIOUS" >> .env.new && mv .env.new .env
+docker compose up -d "$SERVICE"
+healthy && echo "$ENVIRONMENT is back on $PREVIOUS"
 exit 1
