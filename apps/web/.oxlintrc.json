@@ -1,11 +1,13 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "ignorePatterns": ["src/practice/**"],
   "plugins": [
     "react",
     "oxc",
     "typescript"
   ],
   "rules": {
+    "no-unused-vars": ["warn", { "ignoreRestSiblings": true }],
     "react/rules-of-hooks": "error",
     "typescript/no-explicit-any": "error",
     "react/only-export-components": [

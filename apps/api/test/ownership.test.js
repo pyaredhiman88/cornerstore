@@ -1,6 +1,5 @@
 import http from "node:http";
 import { beforeAll, expect, it } from "vitest";
-import request from "supertest";
 import { app } from "../src/app.js";
 import { prisma } from "../src/db.js";
 import { loginAs, resetDatabase } from "./helpers.js";

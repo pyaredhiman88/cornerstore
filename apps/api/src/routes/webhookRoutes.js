@@ -1,7 +1,6 @@
 import express from "express";
 import { config } from "../config.js";
 import { stripe } from "../lib/stripe.js";
-import { logger } from "../logger.js";
 import { securityEvent } from "../lib/securityEvent.js";
 import { handleStripeEvent } from "../services/webhookService.js";
 
