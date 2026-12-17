@@ -10,6 +10,7 @@ export interface ServerCart {
     subtotal: number;
     shipping: number;
     total: number;
+    freeShippingRemaining: number;
 }
 
 interface CartState {

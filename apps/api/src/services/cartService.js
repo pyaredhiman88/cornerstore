@@ -1,6 +1,6 @@
 import { prisma } from "../db.js";
 import { HttpError } from "../lib/HttpError.js";
-import { cartSubtotal, shippingFor, discountFor, orderTotal } from "../lib/money.js";
+import { cartSubtotal, shippingFor, freeShippingRemaining, discountFor, orderTotal } from "../lib/money.js";
 import { cartDiscountFor } from "./discountService.js";
 
 // Names, prices and totals come from our own products table. The browser only says which product, and how many.
@@ -17,7 +17,10 @@ export async function getCart(userId) {
     // A code with a problem stays in the cart but takes nothing off
     const applied = await cartDiscountFor(prisma, userId);
     const discount = applied && { ...applied, amount: applied.problem ? 0 : discountFor(subtotal, applied.percent) };
-    return { items, subtotal, shipping, discount, total: orderTotal(subtotal, discount?.amount ?? 0) };
+    return {
+        items, subtotal, shipping, discount, total: orderTotal(subtotal, discount?.amount ?? 0),
+        freeShippingRemaining: freeShippingRemaining(subtotal)
+    };
 }
 
 // A guest has no saved cart, so the browser sends what it holds and gets it back priced: the same names,
@@ -29,7 +32,10 @@ export async function quoteCart(lines) {
         return { productId: p.id, name: p.name, price: p.priceCents, quantity, lineTotal: p.priceCents * quantity };
     });
     const subtotal = cartSubtotal(items);
-    return { items, subtotal, shipping: shippingFor(subtotal), discount: null, total: orderTotal(subtotal) };
+    return {
+        items, subtotal, shipping: shippingFor(subtotal), discount: null, total: orderTotal(subtotal),
+        freeShippingRemaining: freeShippingRemaining(subtotal)
+    };
 }
 
 // The stock rules, in one place: a product can go in a cart only while it's active,

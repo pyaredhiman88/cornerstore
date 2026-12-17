@@ -8,7 +8,7 @@ import Button from "../components/ui/Button";
 
 function CartPage() {
     usePageTitle("Cart");
-    const { lines, products, loading, error, retry, subtotal, shipping, total } = useCartTotals();
+    const { lines, products, loading, error, retry, subtotal, shipping, total, freeShippingRemaining } = useCartTotals();
     const changeQuantity = useCartStore(state => state.changeQuantity);
     const removeItem = useCartStore(state => state.removeItem);
     if (loading) return <p role="status">Loading your cart...</p>;
@@ -48,6 +48,13 @@ function CartPage() {
                 <dt>Total</dt>
                 <dd>{formatPrice(total)}</dd>
             </dl>
+            {/* the amount comes from the API, which owns the free shipping rule; an API without the field shows no note,
+                rather than a wrong "ships free". role status reads the new amount out when the quantity changes. */}
+            {typeof freeShippingRemaining === "number" && (
+                <p role="status">{freeShippingRemaining > 0
+                    ? `Add ${formatPrice(freeShippingRemaining)} more for free shipping.`
+                    : "Your order ships free."}</p>
+            )}
             <Link to="/checkout">Go to checkout</Link>
         </>
     );
