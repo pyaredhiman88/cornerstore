@@ -2,5 +2,5 @@
 export function stockLabel(stock) {
     if (stock <= 0) return "Out of stock";
     if (stock <= 5) return `Only ${stock} left`;
-    return "In stock";
+    return `${stock} in stock`;
 }
