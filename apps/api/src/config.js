@@ -22,6 +22,8 @@ const envSchema = z.object({
     S3_ENDPOINT: z.url().optional(),
     S3_REGION: z.string().default("garage"),
     S3_BUCKET: z.string().default("photos"),
+    // the search service, coming soon
+    SEARCH_API_KEY: z.string(),
     S3_ACCESS_KEY: z.string().optional(),
     S3_SECRET_KEY: z.string().optional()
 });
