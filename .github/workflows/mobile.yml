@@ -1,0 +1,50 @@
+name: Mobile
+
+on:
+  pull_request:
+    paths: ["apps/mobile/**", ".github/workflows/mobile.yml"]
+  push:
+    branches: [main]
+    paths: ["apps/mobile/**", ".github/workflows/mobile.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v7
+      # a community action: pinned to the exact commit of release v2.24.0
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc
+        with:
+          channel: stable
+          flutter-version: 3.50.1
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: dart format --output=none --set-exit-if-changed .
+      - run: flutter test
+
+  android:
+    needs: check
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc
+        with:
+          channel: stable
+          flutter-version: 3.50.1
+          cache: true
+      - run: flutter build apk --release --build-number=${{ github.run_number }} --dart-define=API_URL=${{ vars.API_URL }} --dart-define=IMAGES_URL=${{ vars.API_URL }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cornerstore-android
+          path: apps/mobile/build/app/outputs/flutter-apk/app-release.apk
