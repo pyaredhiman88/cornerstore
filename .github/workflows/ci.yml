@@ -3,15 +3,53 @@ name: CI
 on:
   pull_request:
 
+# a newer push to the same pull request cancels the run still going
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# this workflow may read the code, and nothing else
+permissions:
+  contents: read
+
 jobs:
-  check:
+  api:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/api
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: 26
       - run: npm ci
-        working-directory: apps/api
+      - run: npm run lint -- --format=github
       - run: npm test -- test/money.test.js
-        working-directory: apps/api
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - run: npm ci
+      - run: npm run lint -- --format=github
+      - run: npm test -- --run
+
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - run: npm ci
+      - run: npm run build

@@ -13,6 +13,15 @@
       {
         "allowConstantExport": true
       }
+    ],
+    "no-unused-vars": [
+      "warn",
+      {
+        "ignoreRestSiblings": true
+      }
     ]
-  }
+  },
+  "ignorePatterns": [
+    "src/practice/**"
+  ]
 }
