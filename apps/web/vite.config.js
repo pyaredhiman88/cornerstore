@@ -14,6 +14,8 @@ const POLICY = [
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  // the API's schema file imports zod: use this app's own copy, so the build needs nothing installed in apps/api
+  resolve: { dedupe: ["zod"] },
   // the admin form imports the API's product schema, and both apps share ../shared: allow those folders, besides this project
   server: {
     fs: { allow: [".", "../api/src/schemas", "../shared"] },
