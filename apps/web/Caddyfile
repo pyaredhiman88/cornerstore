@@ -25,3 +25,8 @@
     file_server
   }
 }
+
+# staging: the second copy of the API
+{$STAGING_HOST} {
+  reverse_proxy staging-api:3000
+}
