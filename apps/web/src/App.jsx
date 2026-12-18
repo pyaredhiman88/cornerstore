@@ -10,6 +10,8 @@ import RegisterPage from "./pages/RegisterPage";
 import ResetPasswordPage from "./pages/ResetPasswordPage";
 import AccountPage from "./pages/AccountPage";
 import SecurityPage from "./pages/SecurityPage";
+import PrivacyPage from "./pages/PrivacyPage";
+import KeepAccountPage from "./pages/KeepAccountPage";
 import OrderConfirmationPage from "./pages/OrderConfirmationPage";
 import OrderHistoryPage from "./pages/OrderHistoryPage";
 import OrderPage from "./pages/OrderPage";
@@ -49,6 +51,8 @@ function App() {
                     <Route path="/orders/:id/confirmation" element={<RequireAuth><OrderConfirmationPage /></RequireAuth>} />
                     <Route path="/account/orders" element={<RequireAuth><OrderHistoryPage /></RequireAuth>} />
                     <Route path="/account/security" element={<RequireAuth><SecurityPage /></RequireAuth>} />
+                    <Route path="/account/privacy" element={<RequireAuth><PrivacyPage /></RequireAuth>} />
+                    <Route path="/account/keep" element={<KeepAccountPage />} />
                     <Route path="/account/orders/:id" element={<RequireAuth><OrderPage /></RequireAuth>} />
                     <Route path="/login" element={<LoginPage />} />
                     <Route path="/register" element={<RegisterPage />} />

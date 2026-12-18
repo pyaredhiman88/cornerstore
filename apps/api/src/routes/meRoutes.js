@@ -8,6 +8,9 @@ import { HttpError } from "../lib/HttpError.js";
 import * as addresses from "../services/addressService.js";
 import * as passkeys from "../services/passkeyService.js";
 import * as devices from "../services/deviceService.js";
+import { confirmIdentity, exportData, requestDeletion } from "../services/privacyService.js";
+import { z } from "zod";
+import { COOKIE, cookieOptions } from "../lib/tokens.js";
 
 export const meRouter = express.Router();
 
@@ -88,4 +91,18 @@ meRouter.get("/notifications", async (req, res) => {
 
 meRouter.patch("/notifications", validate(notificationsSchema), async (req, res) => {
     res.json(await devices.setSwitches(req.user.id, req.valid));
+});
+
+// Download my data: a fresh check of who's there, then one JSON file
+const confirmSchema = z.object({ password: z.string().max(200).optional() });
+meRouter.post("/export", validate(confirmSchema), async (req, res) => {
+    await confirmIdentity(req.user.id, req.valid.password, req.user.signedInAt);
+    res.attachment("cornerstore-my-data.json").json(await exportData(req.user.id));
+});
+
+// Delete my account: the same check, then the request. The deletion itself happens after the waiting period.
+meRouter.post("/delete-request", validate(confirmSchema), async (req, res) => {
+    await confirmIdentity(req.user.id, req.valid.password, req.user.signedInAt);
+    await requestDeletion(req.user.id);
+    res.clearCookie(COOKIE, { ...cookieOptions, maxAge: undefined }).status(202).json({ ok: true });
 });

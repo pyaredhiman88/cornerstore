@@ -36,7 +36,9 @@ const envSchema = z.object({
     // email: the service's SMTP address. On our laptops, Mailpit (a pretend inbox). Left out: nothing is sent.
     SMTP_URL: z.url().optional(),
     MAIL_FROM: z.string().default("Cornerstore <orders@mail.cornerstore.example>"),
-    MAIL_REPLY_TO: z.string().default("help@cornerstore.example")
+    MAIL_REPLY_TO: z.string().default("help@cornerstore.example"),
+    // days between "delete my account" and the deletion: time to change your mind, or for the real owner to stop it
+    DELETION_WAIT_DAYS: z.coerce.number().int().min(0).default(7)
 });
 
 const result = envSchema.safeParse(process.env);

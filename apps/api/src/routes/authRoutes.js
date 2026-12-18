@@ -4,6 +4,8 @@ import { validate } from "../middleware/validate.js";
 import { authLimit } from "../middleware/rateLimits.js";
 import { registerSchema, loginSchema, forgotSchema, resetSchema } from "../schemas/authSchemas.js";
 import { requestReset, resetPassword } from "../services/resetService.js";
+import { keepAccount } from "../services/privacyService.js";
+import { z } from "zod";
 import { logger } from "../logger.js";
 import { googleRouter } from "./googleRoutes.js";
 import { passkeyRouter } from "./passkeyRoutes.js";
@@ -30,3 +32,10 @@ authRouter.use("/google", googleRouter);
 authRouter.use("/passkeys", passkeyRouter);
 authRouter.use("/two-step", twoStepRouter);
 authRouter.use("/link", linkRouter);
+
+// The link in the "your account will be deleted" email: no session (the account is locked); the signed link is the proof
+const keepSchema = z.object({ token: z.string().min(10).max(2000) });
+authRouter.post("/keep-account", authLimit, validate(keepSchema), async (req, res) => {
+    await keepAccount(req.valid.token);
+    res.json({ ok: true });
+});

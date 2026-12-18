@@ -2,6 +2,9 @@ import { COOKIE, readSessionToken } from "../lib/tokens.js";
 import { HttpError } from "../lib/HttpError.js";
 import { prisma } from "../db.js";
 
+export const accountClosing = () =>
+    new HttpError("This account is being deleted. To keep it, use the link in our email.", 403, "ACCOUNT_CLOSING");
+
 // Authentication: the token from the cookie (web) or an Authorization: Bearer header (the phone app)
 export async function requireUser(req, res, next) {
     const header = req.get("Authorization");
@@ -11,8 +14,13 @@ export async function requireUser(req, res, next) {
     const payload = readSessionToken(token);
     if (!payload) throw new HttpError("Please sign in again", 401, "NOT_SIGNED_IN");
     // a token from before the password last changed is refused: changing it signs out every device
-    const user = await prisma.user.findUnique({ where: { id: payload.sub }, select: { passwordChangedAt: true } });
-    if (!user || payload.iat * 1000 < (user.passwordChangedAt?.getTime() ?? 0)) throw new HttpError("Please sign in again", 401, "NOT_SIGNED_IN");
-    req.user = { id: payload.sub, role: payload.role };
+    const user = await prisma.user.findUnique({
+        where: { id: payload.sub }, select: { passwordChangedAt: true, deletionRequestedAt: true, deletedAt: true }
+    });
+    const stale = payload.iat * 1000 < (user?.passwordChangedAt?.getTime() ?? 0);
+    if (!user || user.deletedAt || stale) throw new HttpError("Please sign in again", 401, "NOT_SIGNED_IN");
+    // asked to be deleted: locked until the deletion, or until the link in our email keeps the account
+    if (user.deletionRequestedAt) throw accountClosing();
+    req.user = { id: payload.sub, role: payload.role, signedInAt: payload.iat };
     next();
 }

@@ -79,6 +79,10 @@ model User {
   wishlistItems WishlistItem[]
   stockAlerts   StockAlert[]
   cartDiscount  CartDiscount?
+  // asked to be deleted: the account is locked from then, and emptied after the waiting period
+  deletionRequestedAt DateTime? @map("deletion_requested_at") @db.Timestamptz(6)
+  // emptied: the row stays, so orders still point at something, but nothing in it identifies anyone
+  deletedAt           DateTime? @map("deleted_at") @db.Timestamptz(6)
 
   @@map("users")
 }

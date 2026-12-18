@@ -1,5 +1,6 @@
 import bcrypt from "bcrypt";
 import { prisma } from "../db.js";
+import { accountClosing } from "../middleware/requireUser.js";
 import { HttpError } from "../lib/HttpError.js";
 import { codesLeft } from "./recoveryService.js";
 
@@ -37,6 +38,7 @@ export async function loginUser({ email, password }) {
         await countFailure(email);
         throw new HttpError("Email or password is incorrect", 401, "BAD_CREDENTIALS");
     }
+    if (user.deletionRequestedAt) throw accountClosing();
     return toPublicUser(user);
 }
 
