@@ -33,6 +33,8 @@ const OrdersPage = lazy(() => import("./pages/admin/OrdersPage"));
 const OrderDetailPage = lazy(() => import("./pages/admin/OrderDetailPage"));
 const LowStockPage = lazy(() => import("./pages/admin/LowStockPage"));
 const InsightsPage = lazy(() => import("./pages/admin/InsightsPage"));
+const CustomersPage = lazy(() => import("./pages/admin/CustomersPage"));
+const CustomerPage = lazy(() => import("./pages/admin/CustomerPage"));
 
 function App() {
     const loadUser = useAuthStore(state => state.loadUser);
@@ -71,6 +73,8 @@ function App() {
                     <Route path="orders/:id" element={<OrderDetailPage />} />
                     <Route path="low-stock" element={<LowStockPage />} />
                     <Route path="insights" element={<InsightsPage />} />
+                    <Route path="customers" element={<CustomersPage />} />
+                    <Route path="customers/:id" element={<CustomerPage />} />
                     <Route path="*" element={<NotFoundPage />} />
                 </Route>
             </Routes>

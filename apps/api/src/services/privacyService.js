@@ -50,6 +50,8 @@ export async function exportData(userId) {
         }
     });
     const emails = await prisma.email.findMany({ where: { userId }, orderBy: { id: "asc" } });
+    // what our support team wrote about them: they have a right to read it too
+    const notes = await prisma.supportNote.findMany({ where: { userId }, orderBy: { id: "asc" } });
     const data = {
         exportedAt: new Date().toISOString(),
         profile: { id: u.id, name: u.name, email: u.email, emailVerified: !!u.emailVerifiedAt, role: u.role },
@@ -103,7 +105,8 @@ export async function exportData(userId) {
         cart: u.cartItems.map(c => ({ product: c.product.name, quantity: c.quantity })),
         wishlist: u.wishlistItems.map(w => w.product.name),
         stockAlerts: u.stockAlerts.map(s => s.product.name),
-        emailsWeSent: emails.map(e => ({ kind: e.kind, subject: e.subject, status: e.status, at: e.createdAt }))
+        emailsWeSent: emails.map(e => ({ kind: e.kind, subject: e.subject, status: e.status, at: e.createdAt })),
+        supportNotes: notes.map(n => ({ note: n.body, at: n.createdAt }))
     };
     await audit(prisma, userId, "data.exported", "user", userId, null, null);
     await sendEmail({
@@ -180,6 +183,7 @@ export async function runDeletions(now = new Date()) {
                 await tx.recoveryCode.deleteMany({ where });
                 await tx.signInLink.deleteMany({ where });
                 await tx.passwordReset.deleteMany({ where });
+                await tx.supportNote.deleteMany({ where });
                 await tx.loginFailure.deleteMany({ where: { email: user.email } });
                 // the record of emails stays (for support and the accountant), without the address
                 await tx.email.updateMany({ where, data: { to: "deleted" } });

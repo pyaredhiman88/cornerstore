@@ -18,6 +18,7 @@ import { listLowStock } from "../services/lowStockService.js";
 import { createRefund } from "../services/refundService.js";
 import { taxReport } from "../services/taxReportService.js";
 import { funnel, lookedNotBought } from "../services/eventService.js";
+import * as customers from "../services/adminCustomerService.js";
 
 // Every route in here is behind requireUser and requireRole("admin"), at the door in app.js
 export const adminRouter = express.Router();
@@ -98,6 +99,25 @@ adminRouter.get("/orders/:id", async (req, res) => {
 const moveSchema = z.object({ status: z.enum(["pending", "paid", "shipped", "delivered", "cancelled"]) });
 adminRouter.post("/orders/:id/status", validate(moveSchema), async (req, res) => {
     res.json(await moveOrder(idSchema.parse(req.params.id), req.valid.status, req.user.id));
+});
+
+// Support: find a customer from whatever they gave us, one page per customer, notes, and a few safe, logged actions
+adminRouter.get("/customers", validate(z.object({ q: z.string().trim().min(1).max(200) }), "query"), async (req, res) => {
+    res.json(await customers.searchCustomers(req.valid.q));
+});
+adminRouter.get("/customers/:id", async (req, res) => {
+    res.json(await customers.getCustomer(idSchema.parse(req.params.id)));
+});
+const noteSchema = z.object({ body: z.string().trim().min(2).max(2000) });
+adminRouter.post("/customers/:id/notes", validate(noteSchema), async (req, res) => {
+    res.status(201).json(await customers.addNote(idSchema.parse(req.params.id), req.valid.body, req.user.id));
+});
+const resendSchema = z.object({ orderId: z.number().int().positive() });
+adminRouter.post("/customers/:id/resend-confirmation", validate(resendSchema), async (req, res) => {
+    res.json(await customers.resendConfirmation(idSchema.parse(req.params.id), req.valid.orderId, req.user.id));
+});
+adminRouter.post("/customers/:id/password-reset", async (req, res) => {
+    res.json(await customers.sendPasswordReset(idSchema.parse(req.params.id), req.user.id));
 });
 
 // How the shop is doing: the funnel for the last 7 days, and what people look at but don't buy

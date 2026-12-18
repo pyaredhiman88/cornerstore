@@ -539,3 +539,15 @@ model EventDay {
   @@id([day, kind, productId])
   @@map("event_days")
 }
+
+// What support wrote about a customer. The customer may ask to read these (they're in the data download): write accordingly.
+model SupportNote {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @map("user_id")
+  body      String
+  createdBy Int      @map("created_by")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([userId])
+  @@map("support_notes")
+}
