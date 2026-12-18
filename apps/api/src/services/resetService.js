@@ -4,6 +4,7 @@ import { prisma } from "../db.js";
 import { config } from "../config.js";
 import { logger } from "../logger.js";
 import { HttpError } from "../lib/HttpError.js";
+import { sendResetLink } from "./emailService.js";
 
 const THIRTY_MINUTES = 30 * 60 * 1000;
 const hash = token => crypto.createHash("sha256").update(token).digest("hex");
@@ -16,8 +17,10 @@ export async function requestReset(email) {
     await prisma.passwordReset.deleteMany({ where: { userId: user.id } });
     const token = crypto.randomBytes(32).toString("base64url");
     await prisma.passwordReset.create({ data: { userId: user.id, tokenHash: hash(token), expiresAt: new Date(Date.now() + THIRTY_MINUTES) } });
-    // no email yet: the link goes in the log, and its host comes from our settings, never from the request
-    if (config.NODE_ENV !== "production") logger.info({ link: `${config.CORS_ORIGIN}/reset-password?token=${token}` }, "Password reset link");
+    // the link's host comes from our settings, never from the request. It goes by email; on our laptops, into the log too.
+    const link = `${config.CORS_ORIGIN}/reset-password?token=${token}`;
+    await sendResetLink(user, link);
+    if (config.NODE_ENV !== "production") logger.info({ link }, "Password reset link");
 }
 
 // Use it once: deleting the row is what uses it up, so a second use at the same moment finds nothing

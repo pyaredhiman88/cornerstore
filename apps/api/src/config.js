@@ -32,7 +32,11 @@ const envSchema = z.object({
     // who's selling, as it goes on every invoice: the business's legal name, address and tax number, if it has one
     SHOP_LEGAL_NAME: z.string().default("Cornerstore (course example, not a real business)"),
     SHOP_ADDRESS: z.string().default("100 Broadway, New York, NY 10005, United States"),
-    SHOP_TAX_ID: z.string().optional()
+    SHOP_TAX_ID: z.string().optional(),
+    // email: the service's SMTP address. On our laptops, Mailpit (a pretend inbox). Left out: nothing is sent.
+    SMTP_URL: z.url().optional(),
+    MAIL_FROM: z.string().default("Cornerstore <orders@mail.cornerstore.example>"),
+    MAIL_REPLY_TO: z.string().default("help@cornerstore.example")
 });
 
 const result = envSchema.safeParse(process.env);

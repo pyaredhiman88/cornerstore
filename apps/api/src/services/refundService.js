@@ -5,6 +5,7 @@ import { audit } from "../lib/audit.js";
 import { logger } from "../logger.js";
 import { publish } from "../lib/events.js";
 import { issueCreditNote } from "./invoiceService.js";
+import { sendRefundNotice } from "./emailService.js";
 
 // Money already promised back: refunds that succeeded, and those still on their way
 const counted = { in: ["pending", "succeeded"] };
@@ -133,6 +134,7 @@ export async function settleRefund(r) {
     if (done) publish("order.refund", { orderId: done.orderId });
     if (done) await reverseTax(done);
     if (done) await issueCreditNote(done);
+    if (done) await sendRefundNotice(done);
     return done;
 }
 

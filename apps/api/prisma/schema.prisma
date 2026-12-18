@@ -473,3 +473,21 @@ model InvoiceCounter {
 
   @@map("invoice_counters")
 }
+
+// Every email we sent, or tried to: who to, what kind, and what happened. Support reads it ("did my confirmation arrive?").
+// The body isn't kept: it held links that open accounts.
+model Email {
+  id        Int      @id @default(autoincrement())
+  userId    Int?     @map("user_id")
+  orderId   Int?     @map("order_id")
+  to        String
+  kind      String
+  subject   String
+  status    String
+  messageId String?  @map("message_id")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([userId])
+  @@index([orderId])
+  @@map("emails")
+}
