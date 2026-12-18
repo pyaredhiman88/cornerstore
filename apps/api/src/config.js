@@ -6,7 +6,10 @@ const envSchema = z.object({
     NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
     DATABASE_URL: z.url(),
     JWT_SECRET: z.string().min(32, "JWT_SECRET must be at least 32 characters"),
-    STRIPE_SECRET_KEY: z.string().startsWith("sk_", "STRIPE_SECRET_KEY must start with sk_"),
+    // a secret key (sk_) or a restricted key (rk_), test or live
+    STRIPE_SECRET_KEY: z.string().regex(/^(sk|rk)_(test|live)_/, "STRIPE_SECRET_KEY must be an sk_ or rk_ key, test_ or live_"),
+    // said on purpose: which kind of money this server takes
+    PAYMENTS_MODE: z.enum(["test", "live"]).default("test"),
     STRIPE_WEBHOOK_SECRET: z.string().startsWith("whsec_", "STRIPE_WEBHOOK_SECRET must start with whsec_"),
     GOOGLE_CLIENT_ID: z.string().endsWith(".apps.googleusercontent.com"),
     GOOGLE_CLIENT_SECRET: z.string().min(1),
@@ -33,3 +36,14 @@ if (!result.success) {
 }
 
 export const config = result.data;
+
+// Test money and real money never mix. The key must match the mode we've chosen, and real money only in production.
+const keyMode = config.STRIPE_SECRET_KEY.includes("_live_") ? "live" : "test";
+if (keyMode !== config.PAYMENTS_MODE) {
+    console.error(`PAYMENTS_MODE is ${config.PAYMENTS_MODE}, but STRIPE_SECRET_KEY is a ${keyMode} key. Refusing to start.`);
+    process.exit(1);
+}
+if (keyMode === "live" && config.NODE_ENV !== "production") {
+    console.error("A live Stripe key outside production. Refusing to start: real cards would be charged.");
+    process.exit(1);
+}
