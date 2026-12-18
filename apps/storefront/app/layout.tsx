@@ -3,6 +3,8 @@ import Link from "next/link";
 import { cacheLife } from "next/cache";
 import CartCount from "@/components/CartCount";
 import WebVitals from "@/components/WebVitals";
+import ConsentBanner, { CookieSettingsLink } from "@/components/ConsentBanner";
+import MarketingTag from "@/components/MarketingTag";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -27,6 +29,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body>
         <a href="#main" className="skip-link">Skip to content</a>
         <WebVitals />
+        <MarketingTag />
         <header>
           <h1>Cornerstore</h1>
           <nav>
@@ -39,7 +42,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <main id="main">{children}</main>
         <footer>
           <p>© <Year /> Cornerstore</p>
+          <CookieSettingsLink />
         </footer>
+        <ConsentBanner />
       </body>
     </html>
   );

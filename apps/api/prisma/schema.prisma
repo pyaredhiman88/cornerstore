@@ -491,3 +491,16 @@ model Email {
   @@index([orderId])
   @@map("emails")
 }
+
+// A visitor's answer to the cookie question: which choice, when, and which wording they saw. The id is the random one in
+// their consent cookie, so we can show what this browser agreed to, without knowing who they are.
+model Consent {
+  id        Int      @id @default(autoincrement())
+  consentId String   @map("consent_id")
+  marketing Boolean
+  version   String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([consentId])
+  @@map("consents")
+}

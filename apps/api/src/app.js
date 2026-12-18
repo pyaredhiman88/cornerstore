@@ -20,6 +20,7 @@ import { wishlistRouter } from "./routes/wishlistRoutes.js";
 import { stockAlertRouter } from "./routes/stockAlertRoutes.js";
 import { checkoutRouter } from "./routes/checkoutRoutes.js";
 import { vitalRouter } from "./routes/vitalRoutes.js";
+import { consentRouter } from "./routes/consentRoutes.js";
 import { webhookRouter } from "./routes/webhookRoutes.js";
 import { read } from "./lib/storage.js";
 import { requireUser } from "./middleware/requireUser.js";
@@ -69,6 +70,7 @@ v1.use("/wishlist", wishlistRouter);
 v1.use("/stock-alerts", stockAlertRouter);
 v1.use("/checkout", checkoutRouter);
 v1.use("/vitals", vitalRouter);
+v1.use("/consents", consentRouter);
 v1.use("/admin", requireUser, requireRole("admin"), adminRouter);
 // a ticket for the live line, for clients that have no cookie (the phone app)
 v1.post("/realtime/ticket", requireUser, (req, res) => res.json({ ticket: createTicket(req.user.id) }));
