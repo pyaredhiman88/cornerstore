@@ -40,6 +40,8 @@ const envSchema = z.object({
     MAIL_FROM: z.string().default("Cornerstore <orders@mail.cornerstore.example>"),
     MAIL_REPLY_TO: z.string().default("help@cornerstore.example"),
     // days between "delete my account" and the deletion: time to change your mind, or for the real owner to stop it
+    // the terms' version number, as at the top of apps/storefront/content/legal/terms.md (a test checks they match)
+    TERMS_VERSION: z.coerce.number().int().positive().default(1),
     DELETION_WAIT_DAYS: z.coerce.number().int().min(0).default(7)
 });
 

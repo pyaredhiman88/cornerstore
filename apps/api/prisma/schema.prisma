@@ -83,6 +83,8 @@ model User {
   deletionRequestedAt DateTime? @map("deletion_requested_at") @db.Timestamptz(6)
   // emptied: the row stays, so orders still point at something, but nothing in it identifies anyone
   deletedAt           DateTime? @map("deleted_at") @db.Timestamptz(6)
+  // the version of the terms that was current when they registered
+  termsVersion        Int?      @map("terms_version")
 
   @@map("users")
 }
@@ -112,6 +114,8 @@ model Order {
   shippingTaxCents Int     @default(0) @map("shipping_tax_cents")
   taxCalculationId String? @map("tax_calculation_id")
   taxTransactionId String? @map("tax_transaction_id")
+  // the version of the terms of sale that was current when the order was placed
+  termsVersion     Int?    @map("terms_version")
   createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
   items     OrderItem[]
 

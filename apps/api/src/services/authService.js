@@ -1,6 +1,7 @@
 import bcrypt from "bcrypt";
 import { prisma } from "../db.js";
 import { accountClosing } from "../middleware/requireUser.js";
+import { config } from "../config.js";
 import { HttpError } from "../lib/HttpError.js";
 import { codesLeft } from "./recoveryService.js";
 
@@ -12,7 +13,7 @@ export function toPublicUser(user) {
 export async function registerUser({ name, email, password }) {
     const passwordHash = await bcrypt.hash(password, 12);
     try {
-        const user = await prisma.user.create({ data: { name, email, passwordHash } });
+        const user = await prisma.user.create({ data: { name, email, passwordHash, termsVersion: config.TERMS_VERSION } });
         return toPublicUser(user);
     } catch (err) {
         // P2002: the unique rule on email said no

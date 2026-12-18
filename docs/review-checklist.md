@@ -17,6 +17,7 @@ Small pull requests, one purpose each. Read in this order.
 - Does it log anything private?
 - Does a response send more than the screen uses?
 - A new package: why, and did someone look at it?
+- New personal data, or a new outside company that receives some? Then docs/data-map.md changes in this same pull request.
 
 ## 4. Will the next person understand it?
 - Are the names honest? Does getOrder only get an order?

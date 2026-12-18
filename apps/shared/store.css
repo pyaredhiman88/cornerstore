@@ -455,3 +455,9 @@ th button:hover {
 .consent div { display: flex; gap: 0.75rem; }
 .consent button { flex: 1; }
 footer .link { background: none; color: inherit; text-decoration: underline; padding: 0; }
+
+/* 23B.11: the legal pages, readable: a comfortable line length, real headings */
+.legal { max-width: 42rem; line-height: 1.6; }
+.legal blockquote { border-left: 4px solid var(--line); margin: 1rem 0; padding: 0.25rem 1rem; }
+.muted { color: var(--muted); }
+footer nav { display: flex; gap: 1rem; flex-wrap: wrap; }

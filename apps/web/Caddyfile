@@ -2,7 +2,7 @@
   encode zstd gzip
 
   # the storefront's pages: Next.js
-  @storefront path / /sale /sale/* /products/* /categories/* /_next/* /sitemap.xml /robots.txt
+  @storefront path / /sale /sale/* /products/* /categories/* /terms /privacy /returns /contact /_next/* /sitemap.xml /robots.txt
   handle @storefront {
     reverse_proxy storefront:3001
   }

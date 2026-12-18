@@ -129,6 +129,9 @@ function CheckoutPage() {
                     {review.tax !== null && <><dt>Tax</dt><dd>{formatPrice(review.tax)}</dd></>}
                     <dt>Total</dt><dd>{formatPrice(review.total)}</dd>
                 </dl>
+                <p>
+                    By placing your order you agree to our <a href="/terms">terms of sale</a> and <a href="/returns">returns policy</a>.
+                </p>
                 <Button disabled={reason !== ""} loading={placing} onClick={placeOrder}>Place order</Button>
                 {reason && <p>{reason}</p>}
             </aside>

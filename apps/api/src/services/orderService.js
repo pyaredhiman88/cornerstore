@@ -1,4 +1,5 @@
 import { prisma } from "../db.js";
+import { config } from "../config.js";
 import { HttpError } from "../lib/HttpError.js";
 import { cartSubtotal, discountFor, orderTotal } from "../lib/money.js";
 import { cartDiscountFor } from "./discountService.js";
@@ -108,6 +109,7 @@ async function writeOrder(tx, userId, address, discount, { lines, discountCents,
         data: {
             userId, status: "pending", totalCents: total,
             taxCents: taxed.tax, shippingTaxCents: taxed.shippingTax, taxCalculationId: taxed.calculationId,
+            termsVersion: config.TERMS_VERSION,
             discountCode: discount?.code ?? null, discountPercent: discount?.percent ?? null, discountCents,
             shipName: address.fullName, shipLine1: address.line1, shipLine2: address.line2,
             shipCity: address.city, shipPostcode: address.postcode, shipCountry: address.country

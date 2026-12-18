@@ -44,6 +44,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <main id="main">{children}</main>
         <footer>
           <p>© <Year /> Cornerstore</p>
+          <nav aria-label="Shop information">
+            <a href="/terms">Terms</a> <a href="/privacy">Privacy</a>
+            <a href="/returns">Returns</a> <a href="/contact">Contact</a>
+          </nav>
           <CookieSettingsLink />
         </footer>
         <ConsentBanner />
