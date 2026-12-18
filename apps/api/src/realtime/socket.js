@@ -49,6 +49,7 @@ export function startSockets(server) {
     };
     events.on("order.created", broadcast);
     events.on("order.status", broadcast);
+    events.on("order.refund", broadcast);
     // which orders someone has open right now, so two admins don't work on the same one
     const sendViewers = () => broadcast({ type: "viewers", orderIds: [...new Set([...wss.clients].map(c => c.viewing).filter(Boolean))] });
     // Every 30 seconds: close lines that didn't answer the last ping, and anyone who's no longer an admin

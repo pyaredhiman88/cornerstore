@@ -98,6 +98,8 @@ model Order {
   discountCents   Int     @default(0) @map("discount_cents")
   events       OrderEvent[]
   payments     Payment[]
+  refunds      Refund[]
+  refundedCents Int    @default(0) @map("refunded_cents")
   createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
   items     OrderItem[]
 
@@ -182,6 +184,8 @@ model Payment {
   orderId     Int      @map("order_id")
   order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
   providerId  String   @unique @map("provider_id")
+  // the payment itself, which a refund points at: Stripe tells us once the customer has paid
+  paymentIntentId String? @map("payment_intent_id")
   amountCents Int      @map("amount_cents")
   currency    String
   status      String   @default("pending")
@@ -408,4 +412,23 @@ model AuditLog {
 
   @@index([entity, entityId])
   @@map("audit_log")
+}
+// Money given back: one row per refund, never edited away. Final only when Stripe's webhook says it succeeded.
+model Refund {
+  id             Int      @id @default(autoincrement())
+  orderId        Int      @map("order_id")
+  order          Order    @relation(fields: [orderId], references: [id])
+  amountCents    Int      @map("amount_cents")
+  reason         String
+  // the lines being returned, if any: [{ productId, quantity }]. Back on the shelf only when restock is ticked.
+  items          Json     @default("[]")
+  restock        Boolean  @default(false)
+  status         String   @default("pending")
+  stripeRefundId String?  @unique @map("stripe_refund_id")
+  idempotencyKey String   @unique @map("idempotency_key")
+  createdBy      Int      @map("created_by")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([orderId])
+  @@map("refunds")
 }

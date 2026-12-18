@@ -2,10 +2,10 @@ import { prisma } from "../db.js";
 import { HttpError } from "../lib/HttpError.js";
 import { NEXT, changeOrderStatus } from "../lib/orderStatus.js";
 import { toPublicOrder } from "./orderService.js";
-import { stripe } from "../lib/stripe.js";
-import { logger } from "../logger.js";
 import { publish } from "../lib/events.js";
 import { announceStock } from "../lib/stockEvents.js";
+import { randomUUID } from "node:crypto";
+import { createRefund, refundSummary } from "./refundService.js";
 
 // What staff may do: the order lifecycle, without "paid". Only a verified payment webhook marks an order paid.
 export const allowedNext = status => (NEXT[status] ?? []).filter(s => s !== "paid");
@@ -34,17 +34,23 @@ export async function listAdminOrders({ filters, sort, page, limit, applied }) {
 // Any customer's order: that's what the role is for. Name, email, address: the most sensitive data we serve.
 export async function getAdminOrder(id) {
     const o = await prisma.order.findUnique({ where: { id }, include: {
-        items: { orderBy: { productId: "asc" } }, user: true, payments: true, events: { orderBy: { createdAt: "asc" } }
+        items: { orderBy: { productId: "asc" } }, user: true, payments: true, events: { orderBy: { createdAt: "asc" } },
+        refunds: { orderBy: { createdAt: "asc" } }
     } });
     if (!o) throw new HttpError("No such order", 404, "ORDER_NOT_FOUND");
-    const people = await prisma.user.findMany({ where: { id: { in: o.events.map(e => e.byUserId).filter(Boolean) } } });
+    const ids = [...o.events.map(e => e.byUserId), ...o.refunds.map(r => r.createdBy)].filter(Boolean);
+    const people = await prisma.user.findMany({ where: { id: { in: ids } } });
+    const { paid, refunded, left } = await refundSummary(prisma, id);
     const who = userId => people.find(u => u.id === userId)?.name ?? "the payment provider";
     return {
         ...toPublicOrder(o),
         customer: { name: o.user.name, email: o.user.email },
         payment: o.payments[0] ? { status: o.payments[0].status, reference: o.payments[0].providerId } : null,
         history: o.events.map(e => ({ from: e.fromStatus, to: e.toStatus, by: who(e.byUserId), at: e.createdAt })),
-        allowedNext: allowedNext(o.status)
+        allowedNext: allowedNext(o.status),
+        money: { paid, refunded, left, settled: o.refundedCents },
+        refunds: o.refunds.map(r => ({ id: r.id, amount: r.amountCents, reason: r.reason, status: r.status,
+            items: r.items, restock: r.restock, by: who(r.createdBy), at: r.createdAt }))
     };
 }
 
@@ -62,23 +68,17 @@ export async function moveOrder(id, to, byUserId) {
                 data: { productId: i.productId, change: i.quantity, reason: "cancelled", orderId: order.id, byUserId }
             });
         }
-        // the refund happens outside our database, so first write down that it's needed
-        const paid = order.payments.find(p => p.status === "succeeded");
-        if (!paid) return null;
-        await tx.payment.update({ where: { id: paid.id }, data: { status: "refund_pending" } });
-        return paid;
+        // a paid order gives all its money back: a refund row, made after this commits
+        return order.payments.some(p => p.status === "succeeded");
     });
     // announced only now: the transaction has committed, so the change is really saved
     publish("order.status", { orderId: id, status: to });
     if (to === "cancelled") await announceStock((await prisma.orderItem.findMany({ where: { orderId: id }, select: { productId: true } })).map(i => i.productId));
-    // then ask the provider, and write down the result. If the call fails, it stays pending, and staff can retry.
+    // the same path as any refund: the checks, the key, and Stripe's webhook to say it's done.
+    // The stock went back with the cancel above, so restock stays off.
     if (refund) {
-        try {
-            await stripe.refunds.create({ payment_intent: refund.providerId });
-            await prisma.payment.update({ where: { id: refund.id }, data: { status: "refunded" } });
-        } catch (err) {
-            logger.warn({ order: id, message: err.message }, "refund failed: left pending");
-        }
+        const { left } = await refundSummary(prisma, id);
+        if (left > 0) await createRefund(id, { amount: left, reason: "Order cancelled", key: randomUUID() }, byUserId);
     }
     return getAdminOrder(id);
 }
