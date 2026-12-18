@@ -3,6 +3,7 @@ import { changeOrderStatus } from "../lib/orderStatus.js";
 import { logger } from "../logger.js";
 import { publish } from "../lib/events.js";
 import { settleRefund } from "./refundService.js";
+import { stripe } from "../lib/stripe.js";
 
 const REFUND_EVENTS = ["refund.created", "refund.updated", "refund.failed"];
 
@@ -36,4 +37,20 @@ export async function handleStripeEvent(event) {
         return true;
     });
     if (paid) publish("order.status", { orderId, status: "paid" });
+    if (paid) await recordTax(orderId);
+}
+
+// The sale really happened: tell the tax service, so its report counts the tax we collected. Our own copy stays as it is.
+async function recordTax(orderId) {
+    const order = await prisma.order.findUnique({ where: { id: orderId } });
+    if (!order.taxCalculationId || order.taxTransactionId) return;
+    try {
+        const t = await stripe.tax.transactions.createFromCalculation({
+            calculation: order.taxCalculationId, reference: `order-${orderId}`
+        });
+        await prisma.order.update({ where: { id: orderId }, data: { taxTransactionId: t.id } });
+    } catch (err) {
+        // the order is paid either way; this is for the report, so log it loudly and fix it by hand
+        logger.error({ orderId, message: err.message }, "tax transaction not recorded");
+    }
 }

@@ -5,5 +5,6 @@ import { reviewCart } from "../services/checkoutService.js";
 export const checkoutRouter = express.Router();
 
 checkoutRouter.get("/", requireUser, async (req, res) => {
-    res.json(await reviewCart(req.user.id));
+    const addressId = Number(req.query.addressId) || null;
+    res.json(await reviewCart(req.user.id, addressId));
 });

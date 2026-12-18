@@ -37,10 +37,32 @@ export async function createRefund(orderId, { amount, reason, items = [], restoc
             if (!line || i.quantity > line.quantity)
                 throw new HttpError("That line isn't on this order", 422, "BAD_REFUND_LINE");
         }
+        // the part of this money that was tax we collected: the lines' own tax, or a fair share of the order's
+        const o = await tx.order.findUnique({ where: { id: orderId } });
+        const taxCents = items.length
+            ? items.reduce((sum, i) => {
+                  const l = lines.find(l => l.productId === i.productId);
+                  return sum + Math.round((l.taxCents * i.quantity) / l.quantity);
+              }, 0)
+            : Math.round((amount * o.taxCents) / o.totalCents);
         const row = await tx.refund.create({
-            data: { orderId, amountCents: amount, reason, items, restock, idempotencyKey: key, createdBy: byUserId }
+            data: {
+                orderId,
+                amountCents: amount,
+                reason,
+                items,
+                restock,
+                taxCents: Math.min(taxCents, amount),
+                idempotencyKey: key,
+                createdBy: byUserId
+            }
         });
-        await audit(tx, byUserId, "refund.created", "order", orderId, null, { refundId: row.id, amount, reason, restock });
+        await audit(tx, byUserId, "refund.created", "order", orderId, null, {
+            refundId: row.id,
+            amount,
+            reason,
+            restock
+        });
         return row;
     });
     if (refund.stripeRefundId) return refund;
@@ -108,5 +130,22 @@ export async function settleRefund(r) {
         return refund;
     });
     if (done) publish("order.refund", { orderId: done.orderId });
+    if (done) await reverseTax(done);
     return done;
+}
+
+// Money given back means tax given back: tell the tax service, or its report says we owe tax on a sale we undid
+async function reverseTax(refund) {
+    const order = await prisma.order.findUnique({ where: { id: refund.orderId } });
+    if (!order.taxTransactionId || refund.taxCents === 0) return;
+    try {
+        await stripe.tax.transactions.createReversal({
+            mode: "partial",
+            original_transaction: order.taxTransactionId,
+            reference: `refund-${refund.id}`,
+            flat_amount: -refund.amountCents
+        });
+    } catch (err) {
+        logger.error({ refund: refund.id, message: err.message }, "tax reversal not recorded");
+    }
 }

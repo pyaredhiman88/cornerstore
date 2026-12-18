@@ -31,6 +31,8 @@ model Product {
   isActive  Boolean  @default(true) @map("is_active")
   priceCents Int      @map("price_cents")
   onSale    Boolean  @default(false) @map("on_sale")
+  // the kind of goods, for the tax service: general goods unless the admin says otherwise
+  taxCode     String   @default("txcd_99999999") @map("tax_code")
   stock     Int      @default(0)
   categoryId Int?     @map("category_id")
   category  Category? @relation(fields: [categoryId], references: [id], onDelete: Restrict)
@@ -100,6 +102,11 @@ model Order {
   payments     Payment[]
   refunds      Refund[]
   refundedCents Int    @default(0) @map("refunded_cents")
+  // tax, as the tax service worked it out when the order was placed: stored, never worked out again
+  taxCents         Int     @default(0) @map("tax_cents")
+  shippingTaxCents Int     @default(0) @map("shipping_tax_cents")
+  taxCalculationId String? @map("tax_calculation_id")
+  taxTransactionId String? @map("tax_transaction_id")
   createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
   items     OrderItem[]
 
@@ -114,6 +121,10 @@ model OrderItem {
   quantity       Int
   unitPriceCents Int     @map("unit_price_cents")
   productName    String  @map("product_name")
+  // this line's tax, the rate that applied, and the place it was worked out for
+  taxCents       Int     @default(0) @map("tax_cents")
+  taxRate        String? @map("tax_rate")
+  taxRegion      String? @map("tax_region")
   order          Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
   product        Product @relation(fields: [productId], references: [id])
 
@@ -423,6 +434,8 @@ model Refund {
   // the lines being returned, if any: [{ productId, quantity }]. Back on the shelf only when restock is ticked.
   items          Json     @default("[]")
   restock        Boolean  @default(false)
+  // the part of this refund that was tax we had collected
+  taxCents       Int      @default(0) @map("tax_cents")
   status         String   @default("pending")
   stripeRefundId String?  @unique @map("stripe_refund_id")
   idempotencyKey String   @unique @map("idempotency_key")

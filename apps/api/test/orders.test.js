@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "../src/db.js";
 import request from "supertest";
 import { app } from "../src/app.js";
@@ -6,6 +6,15 @@ import { loginAs, resetDatabase } from "./helpers.js";
 import { csvCell } from "../src/lib/csv.js";
 
 beforeEach(resetDatabase);
+
+// The tax service is another company: these tests don't call it. It answers "no tax here" for every line,
+// so the totals below are the same as before tax existed. (The tax itself is checked against Stripe's sandbox.)
+vi.mock("../src/lib/tax.js", () => ({
+    calculateTax: async ({ lines }) => ({
+        calculationId: "taxcalc_test", shippingTax: 0, tax: 0,
+        lines: lines.map(l => ({ productId: l.productId, taxCents: 0, rate: "0.0", region: "GB" }))
+    })
+}));
 
 const BACKPACK = 3, SNEAKERS = 6;
 const MAYA_ADDRESS = 1, SAM_ADDRESS = 2;

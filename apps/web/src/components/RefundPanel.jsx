@@ -19,7 +19,11 @@ function RefundPanel({ order, onDone }) {
     function pick(line, quantity) {
         const next = { ...picked, [line.productId]: quantity };
         setPicked(next);
-        const cents = order.lines.reduce((sum, l) => sum + (next[l.productId] ?? 0) * l.price, 0);
+        // the price of each line coming back, plus the tax that was charged on it
+        const cents = order.lines.reduce((sum, l) => {
+            const q = next[l.productId] ?? 0;
+            return sum + q * l.price + Math.round((l.tax * q) / l.quantity);
+        }, 0);
         setDollars(cents ? (Math.min(cents, left) / 100).toFixed(2) : "");
     }
 

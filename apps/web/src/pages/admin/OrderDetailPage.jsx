@@ -67,7 +67,7 @@ function OrderDetailPage() {
             <div className="grid grid-cols-2 gap-8">
                 <div>
                     <OrderLines lines={order.lines} />
-                    <OrderTotals subtotal={order.subtotal} shipping={order.shipping} total={order.total} />
+                    <OrderTotals subtotal={order.subtotal} shipping={order.shipping} tax={order.tax} total={order.total} />
                 </div>
                 <div>
                     <h3 className="font-bold">{order.customer.name}</h3>

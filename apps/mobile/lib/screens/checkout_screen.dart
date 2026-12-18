@@ -57,8 +57,12 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final review = ref.watch(reviewProvider);
     final addresses = ref.watch(addressesProvider);
+    // the chosen address, or the default one: the review (and its tax) is for that address
+    final addressId =
+        _addressId ??
+        addresses.value?.where((a) => a.isDefault).map((a) => a.id).firstOrNull;
+    final review = ref.watch(reviewProvider(addressId));
     return Scaffold(
       appBar: AppBar(title: Text('Checkout')),
       body: switch ((review, addresses)) {
@@ -98,6 +102,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
           'Shipping',
           review.shipping == 0 ? 'Free' : money(review.shipping),
         ),
+        if (review.tax != null) _total('Tax', money(review.tax!)),
         _total('Total', money(review.total)),
         SizedBox(height: space4),
         Text('Deliver to', style: Theme.of(context).textTheme.titleMedium),
