@@ -2,6 +2,8 @@ import { z } from "zod";
 
 const envSchema = z.object({
     PORT: z.coerce.number().int().positive().default(3000),
+    // how many proxies stand in front of us (Caddy in production: 1). Their X-Forwarded-For is believed, nobody else's.
+    TRUST_PROXY: z.coerce.number().int().min(0).max(3).default(0),
     CORS_ORIGIN: z.url(),
     NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
     DATABASE_URL: z.url(),

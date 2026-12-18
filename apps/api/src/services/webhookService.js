@@ -6,6 +6,7 @@ import { settleRefund } from "./refundService.js";
 import { stripe } from "../lib/stripe.js";
 import { issueInvoice } from "./invoiceService.js";
 import { sendOrderConfirmation } from "./emailService.js";
+import { recordSale } from "./eventService.js";
 
 const REFUND_EVENTS = ["refund.created", "refund.updated", "refund.failed"];
 
@@ -43,6 +44,8 @@ export async function handleStripeEvent(event) {
     // paid: now, and only now, the invoice gets its number and its file
     if (paid) await issueInvoice(orderId);
     if (paid) await sendOrderConfirmation(orderId);
+    // the number that matters most, counted by the server: browsers close early, block things, and can be made to lie
+    if (paid) await recordSale(orderId);
 }
 
 // The sale really happened: tell the tax service, so its report counts the tax we collected. Our own copy stays as it is.

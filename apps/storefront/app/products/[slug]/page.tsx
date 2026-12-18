@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import Track from "@/components/Track";
 import { notFound } from "next/navigation";
 import Image from "next/image";
 import { getProductBySlug, getProducts } from "@/lib/products";
@@ -45,6 +46,7 @@ async function Product({ params }: { params: PageProps<"/products/[slug]">["para
   if (!product) notFound();
   return (
     <section className="product">
+      <Track productId={product.id} />
       {/* For search engines: this page is a Product, with an Offer. The same values the page shows */}
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: productJsonLd(product) }} />
       {/* the first thing the customer came to see: not lazy, and fetched early */}

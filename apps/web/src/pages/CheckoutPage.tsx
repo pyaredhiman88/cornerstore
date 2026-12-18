@@ -8,6 +8,7 @@ import { api } from "../lib/api";
 import { formatPrice } from "../lib/format";
 import { useCartStore } from "../stores/cartStore";
 import { payForOrder } from "../lib/pay";
+import { track } from "../lib/track";
 
 interface ReviewLine {
     productId: number; name: string; price: number; quantity: number; lineTotal: number; stock: number; problem: string | null;
@@ -37,6 +38,8 @@ function CheckoutPage() {
         }
     }, [addressId]);
     useEffect(() => { load(); }, [load]);
+    // once per visit to checkout: a step in the shop's funnel
+    useEffect(() => { track("checkout_started"); }, []);
     useEffect(() => {
         const preferred = addresses.find(a => a.isDefault) ?? addresses[0];
         if (addressId === null && preferred) setAddressId(preferred.id);

@@ -5,6 +5,7 @@ import CartCount from "@/components/CartCount";
 import WebVitals from "@/components/WebVitals";
 import ConsentBanner, { CookieSettingsLink } from "@/components/ConsentBanner";
 import MarketingTag from "@/components/MarketingTag";
+import Track from "@/components/Track";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -30,6 +31,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <a href="#main" className="skip-link">Skip to content</a>
         <WebVitals />
         <MarketingTag />
+        <Track />
         <header>
           <h1>Cornerstore</h1>
           <nav>

@@ -4,6 +4,7 @@ import { logger } from "./logger.js";
 import { startSockets } from "./realtime/socket.js";
 import { startNotifications } from "./services/notificationService.js";
 import { startDeletions } from "./services/privacyService.js";
+import { rollUpEvents } from "./services/eventService.js";
 
 const server = app.listen(config.PORT, () => {
     logger.info(`Server running on http://localhost:${config.PORT}`);
@@ -14,6 +15,8 @@ startSockets(server);
 startNotifications();
 // and once an hour, the account deletions whose waiting period is over
 startDeletions();
+// and the events older than 90 days become daily totals
+setInterval(() => rollUpEvents().catch(err => logger.error({ err }, "events roll-up")), 60 * 60 * 1000).unref();
 
 process.on("unhandledRejection", err => {
     logger.fatal({ err }, "unhandled rejection, shutting down");

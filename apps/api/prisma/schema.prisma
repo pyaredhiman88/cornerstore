@@ -508,3 +508,30 @@ model Consent {
   @@index([consentId])
   @@map("consents")
 }
+
+// One thing that happened in the shop: no user, no IP address, no cookie. Counts, never profiles.
+model Event {
+  id        Int      @id @default(autoincrement())
+  kind      String
+  page      String?
+  productId Int?     @map("product_id")
+  device    String
+  source    String?
+  // a scrambled value, the same for one visitor within one day only: the day's secret is never stored
+  visitor   String?
+  at        DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([kind, at])
+  @@map("events")
+}
+
+// Old events rolled up into daily totals before the detail is deleted
+model EventDay {
+  day       DateTime @db.Date
+  kind      String
+  productId Int      @default(0) @map("product_id")
+  count     Int
+
+  @@id([day, kind, productId])
+  @@map("event_days")
+}

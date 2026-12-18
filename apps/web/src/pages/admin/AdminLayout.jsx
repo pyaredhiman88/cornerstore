@@ -7,7 +7,8 @@ const LINKS = [
     ["/admin", "Dashboard"],
     ["/admin/products", "Products"],
     ["/admin/categories", "Categories"],
-    ["/admin/orders", "Orders"]
+    ["/admin/orders", "Orders"],
+    ["/admin/insights", "Insights"]
 ];
 
 function AdminLayout() {

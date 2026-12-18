@@ -17,6 +17,7 @@ import { adjustStock, countStock, listMovements } from "../services/stockService
 import { listLowStock } from "../services/lowStockService.js";
 import { createRefund } from "../services/refundService.js";
 import { taxReport } from "../services/taxReportService.js";
+import { funnel, lookedNotBought } from "../services/eventService.js";
 
 // Every route in here is behind requireUser and requireRole("admin"), at the door in app.js
 export const adminRouter = express.Router();
@@ -97,6 +98,11 @@ adminRouter.get("/orders/:id", async (req, res) => {
 const moveSchema = z.object({ status: z.enum(["pending", "paid", "shipped", "delivered", "cancelled"]) });
 adminRouter.post("/orders/:id/status", validate(moveSchema), async (req, res) => {
     res.json(await moveOrder(idSchema.parse(req.params.id), req.valid.status, req.user.id));
+});
+
+// How the shop is doing: the funnel for the last 7 days, and what people look at but don't buy
+adminRouter.get("/insights", async (req, res) => {
+    res.json({ funnel: await funnel(7), lookedNotBought: await lookedNotBought(30) });
 });
 
 // The tax report for a range of dates, as a spreadsheet: ?from=2026-12-01&to=2027-01-01

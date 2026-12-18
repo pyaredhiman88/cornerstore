@@ -3,6 +3,7 @@ import { formatPrice } from "../lib/format";
 import NotFoundPage from "./NotFoundPage";
 import usePageTitle from "../hooks/usePageTitle";
 import useProducts from "../hooks/useProducts";
+import { track } from "../lib/track";
 import { useCartStore } from "../stores/cartStore";
 
 function ProductPage() {
@@ -20,7 +21,9 @@ function ProductPage() {
             <div>
                 <h2>{product.name}</h2>
                 <p><strong>{formatPrice(product.price)}</strong></p>
-                <button type="button" onClick={() => { addItem(product.id); announce(`${product.name} added to cart`); }}>Add to cart</button>
+                <button type="button" onClick={() => {
+                    addItem(product.id); announce(`${product.name} added to cart`); track("add_to_cart", { productId: product.id });
+                }}>Add to cart</button>
             </div>
         </section>
     );

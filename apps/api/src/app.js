@@ -21,6 +21,7 @@ import { stockAlertRouter } from "./routes/stockAlertRoutes.js";
 import { checkoutRouter } from "./routes/checkoutRoutes.js";
 import { vitalRouter } from "./routes/vitalRoutes.js";
 import { consentRouter } from "./routes/consentRoutes.js";
+import { eventRouter } from "./routes/eventRoutes.js";
 import { webhookRouter } from "./routes/webhookRoutes.js";
 import { read } from "./lib/storage.js";
 import { requireUser } from "./middleware/requireUser.js";
@@ -43,6 +44,9 @@ app.use(helmet({
     crossOriginResourcePolicy: { policy: "same-site" }
 }));
 
+// Behind Caddy, every request arrives from Caddy's address. Without this, every customer looks like one, and the rate
+// limits are shared by the whole shop: ten wrong passwords from anyone, and nobody can sign in.
+app.set("trust proxy", config.TRUST_PROXY);
 app.use(requestId);
 app.use(logRequests);
 app.use(cors({ origin: config.CORS_ORIGIN, credentials: true }));
@@ -71,6 +75,7 @@ v1.use("/stock-alerts", stockAlertRouter);
 v1.use("/checkout", checkoutRouter);
 v1.use("/vitals", vitalRouter);
 v1.use("/consents", consentRouter);
+v1.use("/events", eventRouter);
 v1.use("/admin", requireUser, requireRole("admin"), adminRouter);
 // a ticket for the live line, for clients that have no cookie (the phone app)
 v1.post("/realtime/ticket", requireUser, (req, res) => res.json({ ticket: createTicket(req.user.id) }));
