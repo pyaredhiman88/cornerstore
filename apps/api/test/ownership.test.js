@@ -1,5 +1,6 @@
 import http from "node:http";
 import { beforeAll, expect, it } from "vitest";
+import { savePrivate } from "../src/lib/storage.js";
 import { app } from "../src/app.js";
 import { prisma } from "../src/db.js";
 import { loginAs, resetDatabase } from "./helpers.js";
@@ -20,6 +21,8 @@ const OWNED = {
     "GET /orders/:id": ["/orders/3", order], "GET /orders/:id/events": ["/orders/3/events", order],
     "POST /orders/:id/pay": ["/orders/3/pay", order], "POST /orders/:id/cancel": ["/orders/3/cancel", order],
     "POST /orders/:id/reorder": ["/orders/3/reorder", order],
+    // Sam's order 3 has a real invoice file (made below): Maya gets the same 404 as for an order with none
+    "GET /orders/:id/invoice": ["/orders/3/invoice", order],
     "PATCH /me/addresses/:id": ["/me/addresses/2", address, { line1: "1 Maya Street" }], "DELETE /me/addresses/:id": ["/me/addresses/2", address],
     "PATCH /me/passkeys/:id": ["/me/passkeys/900", passkey, { name: "Mine now" }], "DELETE /me/passkeys/:id": ["/me/passkeys/900", passkey],
     // removing a phone only ever removes the caller's own: 204 either way, so Sam's row is the check
@@ -31,6 +34,10 @@ beforeAll(async () => {
     await resetDatabase();
     await prisma.passkey.create({ data: { id: 900, userId: 2, credentialId: "sams-key", publicKey: Buffer.from("x") } });
     await prisma.deviceToken.create({ data: { userId: 2, token: "sams-phone", platform: "android" } });
+    await prisma.invoice.create({
+        data: { number: "2026-90003", orderId: 3, totalCents: 100, fileKey: "invoices/test-2026-90003.pdf" }
+    });
+    await savePrivate("invoices/test-2026-90003.pdf", Buffer.from("%PDF-1.7 Sam's invoice"), "application/pdf");
     maya = await loginAs("maya@example.com");
     cookie = maya.jar.getCookies({ path: "/", domain: "127.0.0.1", secure: false, script: false }).toValueString();
 });

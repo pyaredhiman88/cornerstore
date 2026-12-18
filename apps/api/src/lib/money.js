@@ -29,3 +29,8 @@ export function discountFor(subtotal, percent) {
 export function orderTotal(subtotal, discount = 0) {
     return Math.max(0, subtotal - discount) + shippingFor(subtotal);
 }
+
+// Cents as the customer reads them: the same format as the website's formatPrice (apps/shared/format.ts)
+export function formatPrice(cents) {
+    return (cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
+}

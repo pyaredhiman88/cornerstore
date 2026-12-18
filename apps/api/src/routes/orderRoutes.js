@@ -7,6 +7,7 @@ import { idSchema } from "../schemas/productSchemas.js";
 import { HttpError } from "../lib/HttpError.js";
 import { reorder } from "../services/cartService.js";
 import { placeOrderSchema, orderListSchema } from "../schemas/orderSchemas.js";
+import { invoiceFile } from "../services/invoiceService.js";
 
 export const orderRouter = express.Router();
 
@@ -18,6 +19,16 @@ orderRouter.get("/:id/events", requireUser, streamEvents);
 orderRouter.post("/", requireUser, validate(placeOrderSchema), place);
 orderRouter.post("/:id/pay", requireUser, pay);
 orderRouter.post("/:id/cancel", requireUser, cancel);
+
+// the invoice, or one of its credit notes (?number=2026-00002): the stored file, the same bytes every time, owner only
+orderRouter.get("/:id/invoice", requireUser, async (req, res) => {
+    const id = idSchema.safeParse(req.params.id);
+    if (!id.success) throw new HttpError("Order id must be a number", 400, "INVALID_ID");
+    const number = /^\d{4}-\d{5}$/.test(req.query.number ?? "") ? req.query.number : null;
+    const { name, body } = await invoiceFile(id.data, req.user, number);
+    res.type("application/pdf").set("Content-Disposition", `inline; filename="${name}"`)
+        .set("Cache-Control", "private, no-store").send(body);
+});
 
 // the exercise's solution (15.29): the server does the work, so the web store gets the same button for free
 orderRouter.post("/:id/reorder", requireUser, async (req, res) => {

@@ -101,6 +101,7 @@ model Order {
   events       OrderEvent[]
   payments     Payment[]
   refunds      Refund[]
+  invoices     Invoice[]
   refundedCents Int    @default(0) @map("refunded_cents")
   // tax, as the tax service worked it out when the order was placed: stored, never worked out again
   taxCents         Int     @default(0) @map("tax_cents")
@@ -444,4 +445,31 @@ model Refund {
 
   @@index([orderId])
   @@map("refunds")
+}
+
+// A document we issued: an invoice when an order is paid, a credit note when money goes back. Never changed, never deleted:
+// a correction is a new document that points at the old one.
+model Invoice {
+  id          Int      @id @default(autoincrement())
+  number      String   @unique
+  kind        String   @default("invoice")
+  orderId     Int      @map("order_id")
+  order       Order    @relation(fields: [orderId], references: [id])
+  refundId    Int?     @unique @map("refund_id")
+  correctsId  Int?     @map("corrects_id")
+  totalCents  Int      @map("total_cents")
+  fileKey     String?  @map("file_key")
+  issuedAt    DateTime @default(now()) @map("issued_at") @db.Timestamptz(6)
+
+  @@index([orderId])
+  @@map("invoices")
+}
+
+// The next document number, one row per year. Taken inside the transaction that writes the document, with the row
+// locked: one at a time, and a rollback gives the number back, so the numbers never skip and never repeat.
+model InvoiceCounter {
+  year Int @id
+  last Int
+
+  @@map("invoice_counters")
 }

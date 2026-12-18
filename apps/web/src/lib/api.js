@@ -1,6 +1,8 @@
 import { useAuthStore } from "../stores/authStore";
 
 const BASE = import.meta.env.VITE_API_URL + "/api/v1";
+// a plain link to an API address, for files the browser opens itself (an invoice): the cookie goes with it
+export const apiUrl = path => BASE + path;
 
 export class ApiError extends Error {
     constructor(message, status, code, fields) {

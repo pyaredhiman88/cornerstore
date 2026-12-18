@@ -165,9 +165,13 @@ export async function exportMyOrdersCsv(userId) {
 
 // One order, and only if it's theirs: id and user in the same query
 export async function getMyOrder(userId, id) {
-    const order = await prisma.order.findFirst({ where: { id, userId }, include: { items: { orderBy: { productId: "asc" } } } });
+    const order = await prisma.order.findFirst({
+        where: { id, userId }, include: { items: { orderBy: { productId: "asc" } }, invoices: true }
+    });
     if (!order) throw new HttpError("No such order", 404, "ORDER_NOT_FOUND");
-    return toPublicOrder(order);
+    // which documents exist, so the page can offer them: the invoice, and a credit note for each refund
+    const documents = order.invoices.filter(i => i.fileKey).map(i => ({ number: i.number, kind: i.kind }));
+    return { ...toPublicOrder(order), documents };
 }
 
 // The order answers from its own copies: names, prices and the address as they were when it was placed

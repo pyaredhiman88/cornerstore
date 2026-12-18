@@ -26,7 +26,13 @@ const envSchema = z.object({
     S3_REGION: z.string().default("garage"),
     S3_BUCKET: z.string().default("photos"),
     S3_ACCESS_KEY: z.string().optional(),
-    S3_SECRET_KEY: z.string().optional()
+    S3_SECRET_KEY: z.string().optional(),
+    // invoices and other files only their owner may see: a second, private bucket (a folder on our laptops)
+    S3_PRIVATE_BUCKET: z.string().default("private"),
+    // who's selling, as it goes on every invoice: the business's legal name, address and tax number, if it has one
+    SHOP_LEGAL_NAME: z.string().default("Cornerstore (course example, not a real business)"),
+    SHOP_ADDRESS: z.string().default("100 Broadway, New York, NY 10005, United States"),
+    SHOP_TAX_ID: z.string().optional()
 });
 
 const result = envSchema.safeParse(process.env);
