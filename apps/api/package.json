@@ -9,7 +9,7 @@
     "lint": "oxlint --deny-warnings",
     "test": "vitest run",
     "test:reset": "node --env-file=.env.test test/reset.js",
-    "start:test": "node --env-file=.env.test src/server.js",
+    "start:test": "node --env-file=.env.test --import ./test/fake-tax.js src/server.js",
     "db:migrate": "prisma generate --config prisma7.config.ts && prisma migrate deploy --config prisma7.config.ts",
     "db:seed": "node --env-file=.env prisma/seed.js"
   },
