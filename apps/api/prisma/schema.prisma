@@ -31,6 +31,8 @@ model Product {
   isActive  Boolean  @default(true) @map("is_active")
   priceCents Int      @map("price_cents")
   onSale    Boolean  @default(false) @map("on_sale")
+  // the kind of goods, for the tax service: general goods unless the admin says otherwise
+  taxCode     String   @default("txcd_99999999") @map("tax_code")
   stock     Int      @default(0)
   categoryId Int?     @map("category_id")
   category  Category? @relation(fields: [categoryId], references: [id], onDelete: Restrict)
@@ -77,6 +79,12 @@ model User {
   wishlistItems WishlistItem[]
   stockAlerts   StockAlert[]
   cartDiscount  CartDiscount?
+  // asked to be deleted: the account is locked from then, and emptied after the waiting period
+  deletionRequestedAt DateTime? @map("deletion_requested_at") @db.Timestamptz(6)
+  // emptied: the row stays, so orders still point at something, but nothing in it identifies anyone
+  deletedAt           DateTime? @map("deleted_at") @db.Timestamptz(6)
+  // the version of the terms that was current when they registered
+  termsVersion        Int?      @map("terms_version")
 
   @@map("users")
 }
@@ -98,6 +106,16 @@ model Order {
   discountCents   Int     @default(0) @map("discount_cents")
   events       OrderEvent[]
   payments     Payment[]
+  refunds      Refund[]
+  invoices     Invoice[]
+  refundedCents Int    @default(0) @map("refunded_cents")
+  // tax, as the tax service worked it out when the order was placed: stored, never worked out again
+  taxCents         Int     @default(0) @map("tax_cents")
+  shippingTaxCents Int     @default(0) @map("shipping_tax_cents")
+  taxCalculationId String? @map("tax_calculation_id")
+  taxTransactionId String? @map("tax_transaction_id")
+  // the version of the terms of sale that was current when the order was placed
+  termsVersion     Int?    @map("terms_version")
   createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
   items     OrderItem[]
 
@@ -112,6 +130,10 @@ model OrderItem {
   quantity       Int
   unitPriceCents Int     @map("unit_price_cents")
   productName    String  @map("product_name")
+  // this line's tax, the rate that applied, and the place it was worked out for
+  taxCents       Int     @default(0) @map("tax_cents")
+  taxRate        String? @map("tax_rate")
+  taxRegion      String? @map("tax_region")
   order          Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
   product        Product @relation(fields: [productId], references: [id])
 
@@ -182,6 +204,8 @@ model Payment {
   orderId     Int      @map("order_id")
   order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
   providerId  String   @unique @map("provider_id")
+  // the payment itself, which a refund points at: Stripe tells us once the customer has paid
+  paymentIntentId String? @map("payment_intent_id")
   amountCents Int      @map("amount_cents")
   currency    String
   status      String   @default("pending")
@@ -408,4 +432,122 @@ model AuditLog {
 
   @@index([entity, entityId])
   @@map("audit_log")
+}
+// Money given back: one row per refund, never edited away. Final only when Stripe's webhook says it succeeded.
+model Refund {
+  id             Int      @id @default(autoincrement())
+  orderId        Int      @map("order_id")
+  order          Order    @relation(fields: [orderId], references: [id])
+  amountCents    Int      @map("amount_cents")
+  reason         String
+  // the lines being returned, if any: [{ productId, quantity }]. Back on the shelf only when restock is ticked.
+  items          Json     @default("[]")
+  restock        Boolean  @default(false)
+  // the part of this refund that was tax we had collected
+  taxCents       Int      @default(0) @map("tax_cents")
+  status         String   @default("pending")
+  stripeRefundId String?  @unique @map("stripe_refund_id")
+  idempotencyKey String   @unique @map("idempotency_key")
+  createdBy      Int      @map("created_by")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([orderId])
+  @@map("refunds")
+}
+
+// A document we issued: an invoice when an order is paid, a credit note when money goes back. Never changed, never deleted:
+// a correction is a new document that points at the old one.
+model Invoice {
+  id          Int      @id @default(autoincrement())
+  number      String   @unique
+  kind        String   @default("invoice")
+  orderId     Int      @map("order_id")
+  order       Order    @relation(fields: [orderId], references: [id])
+  refundId    Int?     @unique @map("refund_id")
+  correctsId  Int?     @map("corrects_id")
+  totalCents  Int      @map("total_cents")
+  fileKey     String?  @map("file_key")
+  issuedAt    DateTime @default(now()) @map("issued_at") @db.Timestamptz(6)
+
+  @@index([orderId])
+  @@map("invoices")
+}
+
+// The next document number, one row per year. Taken inside the transaction that writes the document, with the row
+// locked: one at a time, and a rollback gives the number back, so the numbers never skip and never repeat.
+model InvoiceCounter {
+  year Int @id
+  last Int
+
+  @@map("invoice_counters")
+}
+
+// Every email we sent, or tried to: who to, what kind, and what happened. Support reads it ("did my confirmation arrive?").
+// The body isn't kept: it held links that open accounts.
+model Email {
+  id        Int      @id @default(autoincrement())
+  userId    Int?     @map("user_id")
+  orderId   Int?     @map("order_id")
+  to        String
+  kind      String
+  subject   String
+  status    String
+  messageId String?  @map("message_id")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([userId])
+  @@index([orderId])
+  @@map("emails")
+}
+
+// A visitor's answer to the cookie question: which choice, when, and which wording they saw. The id is the random one in
+// their consent cookie, so we can show what this browser agreed to, without knowing who they are.
+model Consent {
+  id        Int      @id @default(autoincrement())
+  consentId String   @map("consent_id")
+  marketing Boolean
+  version   String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([consentId])
+  @@map("consents")
+}
+
+// One thing that happened in the shop: no user, no IP address, no cookie. Counts, never profiles.
+model Event {
+  id        Int      @id @default(autoincrement())
+  kind      String
+  page      String?
+  productId Int?     @map("product_id")
+  device    String
+  source    String?
+  // a scrambled value, the same for one visitor within one day only: the day's secret is never stored
+  visitor   String?
+  at        DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([kind, at])
+  @@map("events")
+}
+
+// Old events rolled up into daily totals before the detail is deleted
+model EventDay {
+  day       DateTime @db.Date
+  kind      String
+  productId Int      @default(0) @map("product_id")
+  count     Int
+
+  @@id([day, kind, productId])
+  @@map("event_days")
+}
+
+// What support wrote about a customer. The customer may ask to read these (they're in the data download): write accordingly.
+model SupportNote {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @map("user_id")
+  body      String
+  createdBy Int      @map("created_by")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([userId])
+  @@map("support_notes")
 }

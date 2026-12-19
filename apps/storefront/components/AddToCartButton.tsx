@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { readCart, writeCart } from "../../shared/cart";
 import { BROWSER_API as API } from "@/lib/browser-api";
+import { track } from "@/lib/track";
 
 // Only the id crosses from the server: never a whole database row. soldOut: nothing left, so the button is off
 export default function AddToCartButton({ id, name, soldOut = false }: { id: number; name: string; soldOut?: boolean }) {
@@ -26,6 +27,7 @@ export default function AddToCartButton({ id, name, soldOut = false }: { id: num
       // offline or the API is down: the line is still saved on this device, and the cart page says so
     }
     setMessage(`${name} added to your cart`);
+    track("add_to_cart", { productId: id });
   }
   return (
     <>

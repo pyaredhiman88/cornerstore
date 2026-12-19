@@ -4,7 +4,7 @@ import Button from "../components/ui/Button";
 import StatusBadge from "../components/StatusBadge";
 import usePageTitle from "../hooks/usePageTitle";
 import useOrderEvents from "../hooks/useOrderEvents";
-import { api } from "../lib/api";
+import { api, apiUrl } from "../lib/api";
 import { payForOrder } from "../lib/pay";
 import { formatPrice } from "../lib/format";
 
@@ -43,7 +43,23 @@ function OrderPage() {
             <ul className="cart-lines">
                 {order.lines.map(l => <li key={l.productId}>{l.quantity} × {l.name} · {formatPrice(l.lineTotal)}</li>)}
             </ul>
-            <p>Shipping {order.shipping === 0 ? "free" : formatPrice(order.shipping)} · Total {formatPrice(order.total)}</p>
+            <p>
+                Shipping {order.shipping === 0 ? "free" : formatPrice(order.shipping)}
+                {order.tax > 0 && ` · Tax ${formatPrice(order.tax)}`} · Total {formatPrice(order.total)}
+            </p>
+            {order.refunded > 0 && (
+                <p>Refunded {formatPrice(order.refunded)}. It can take a few days to show on your statement.</p>
+            )}
+            {order.documents?.length > 0 && (
+                <p className="flex gap-4">
+                    {order.documents.map(d => (
+                        <a key={d.number} target="_blank" rel="noreferrer"
+                            href={apiUrl(`/orders/${order.id}/invoice${d.kind === "credit_note" ? `?number=${d.number}` : ""}`)}>
+                            {d.kind === "invoice" ? "Download invoice" : "Download credit note"} {d.number}
+                        </a>
+                    ))}
+                </p>
+            )}
             {order.address && <p>Going to {order.address.fullName}, {order.address.line1}, {order.address.city} {order.address.postcode}</p>}
             {message && <p role="alert" className="error">{message}</p>}
             {order.status === "pending" && (

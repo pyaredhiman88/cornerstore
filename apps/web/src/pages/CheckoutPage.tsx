@@ -8,11 +8,15 @@ import { api } from "../lib/api";
 import { formatPrice } from "../lib/format";
 import { useCartStore } from "../stores/cartStore";
 import { payForOrder } from "../lib/pay";
+import { track } from "../lib/track";
 
 interface ReviewLine {
     productId: number; name: string; price: number; quantity: number; lineTotal: number; stock: number; problem: string | null;
 }
-interface Review { canCheckout: boolean; lines: ReviewLine[]; subtotal: number; shipping: number; discount: Discount | null; total: number }
+interface Review {
+    canCheckout: boolean; lines: ReviewLine[]; subtotal: number; shipping: number; discount: Discount | null;
+    tax: number | null; total: number;
+}
 interface Address { id: number; fullName: string; line1: string; city: string; postcode: string; isDefault: boolean }
 
 function CheckoutPage() {
@@ -24,16 +28,18 @@ function CheckoutPage() {
     const [placing, setPlacing] = useState(false);
     const [notice, setNotice] = useState("");
     const [placed, setPlaced] = useState<{ id: number; total: number } | null>(null);
-    // the server checks the cart against the database every time the page asks
+    // the server checks the cart against the database every time the page asks, and works out the tax for the address
     const load = useCallback(async () => {
         try {
-            setReview(await api("/checkout"));
+            setReview(await api("/checkout" + (addressId === null ? "" : `?addressId=${addressId}`)));
             setError("");
         } catch (err) {
             setError(err instanceof Error ? err.message : "Something went wrong");
         }
-    }, []);
+    }, [addressId]);
     useEffect(() => { load(); }, [load]);
+    // once per visit to checkout: a step in the shop's funnel
+    useEffect(() => { track("checkout_started"); }, []);
     useEffect(() => {
         const preferred = addresses.find(a => a.isDefault) ?? addresses[0];
         if (addressId === null && preferred) setAddressId(preferred.id);
@@ -120,8 +126,12 @@ function CheckoutPage() {
                     {review.discount && (
                         <><dt>Discount ({review.discount.code})</dt><dd>−{formatPrice(review.discount.amount)}</dd></>
                     )}
+                    {review.tax !== null && <><dt>Tax</dt><dd>{formatPrice(review.tax)}</dd></>}
                     <dt>Total</dt><dd>{formatPrice(review.total)}</dd>
                 </dl>
+                <p>
+                    By placing your order you agree to our <a href="/terms">terms of sale</a> and <a href="/returns">returns policy</a>.
+                </p>
                 <Button disabled={reason !== ""} loading={placing} onClick={placeOrder}>Place order</Button>
                 {reason && <p>{reason}</p>}
             </aside>

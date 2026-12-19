@@ -10,6 +10,8 @@ import RegisterPage from "./pages/RegisterPage";
 import ResetPasswordPage from "./pages/ResetPasswordPage";
 import AccountPage from "./pages/AccountPage";
 import SecurityPage from "./pages/SecurityPage";
+import PrivacyPage from "./pages/PrivacyPage";
+import KeepAccountPage from "./pages/KeepAccountPage";
 import OrderConfirmationPage from "./pages/OrderConfirmationPage";
 import OrderHistoryPage from "./pages/OrderHistoryPage";
 import OrderPage from "./pages/OrderPage";
@@ -30,6 +32,9 @@ const CategoriesPage = lazy(() => import("./pages/admin/CategoriesPage"));
 const OrdersPage = lazy(() => import("./pages/admin/OrdersPage"));
 const OrderDetailPage = lazy(() => import("./pages/admin/OrderDetailPage"));
 const LowStockPage = lazy(() => import("./pages/admin/LowStockPage"));
+const InsightsPage = lazy(() => import("./pages/admin/InsightsPage"));
+const CustomersPage = lazy(() => import("./pages/admin/CustomersPage"));
+const CustomerPage = lazy(() => import("./pages/admin/CustomerPage"));
 
 function App() {
     const loadUser = useAuthStore(state => state.loadUser);
@@ -49,6 +54,8 @@ function App() {
                     <Route path="/orders/:id/confirmation" element={<RequireAuth><OrderConfirmationPage /></RequireAuth>} />
                     <Route path="/account/orders" element={<RequireAuth><OrderHistoryPage /></RequireAuth>} />
                     <Route path="/account/security" element={<RequireAuth><SecurityPage /></RequireAuth>} />
+                    <Route path="/account/privacy" element={<RequireAuth><PrivacyPage /></RequireAuth>} />
+                    <Route path="/account/keep" element={<KeepAccountPage />} />
                     <Route path="/account/orders/:id" element={<RequireAuth><OrderPage /></RequireAuth>} />
                     <Route path="/login" element={<LoginPage />} />
                     <Route path="/register" element={<RegisterPage />} />
@@ -65,6 +72,9 @@ function App() {
                     <Route path="orders" element={<OrdersPage />} />
                     <Route path="orders/:id" element={<OrderDetailPage />} />
                     <Route path="low-stock" element={<LowStockPage />} />
+                    <Route path="insights" element={<InsightsPage />} />
+                    <Route path="customers" element={<CustomersPage />} />
+                    <Route path="customers/:id" element={<CustomerPage />} />
                     <Route path="*" element={<NotFoundPage />} />
                 </Route>
             </Routes>

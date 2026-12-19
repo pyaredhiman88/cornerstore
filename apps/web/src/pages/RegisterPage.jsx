@@ -36,6 +36,10 @@ function RegisterPage() {
             <Field label="Email" type="email" {...form.field("email")} />
             <Field label="Password" type="password" autoComplete="new-password" {...form.field("password")} />
             <Field label="Confirm password" type="password" autoComplete="new-password" {...form.field("confirm")} />
+            <p>
+                By creating an account you agree to our <a href="/terms">terms</a>.
+                Our <a href="/privacy">privacy page</a> says what we do with your details.
+            </p>
             <Button type="submit" loading={form.submitting}>Create account</Button>
             {message && <p role="status">{message}</p>}
             <p>Already have an account? <Link to="/login" state={location.state}>Sign in</Link></p>

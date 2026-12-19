@@ -8,3 +8,4 @@ node_modules
 
 # uploaded files are data, not code
 /uploads
+/private-files

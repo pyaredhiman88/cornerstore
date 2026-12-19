@@ -12,6 +12,7 @@ function AccountPage() {
             <p>Signed in as {user.name}, {user.email}.</p>
             <p><Link to="/account/orders">Your orders</Link></p>
             <p><Link to="/account/security">Sign-in and security</Link></p>
+            <p><Link to="/account/privacy">Privacy: download or delete your data</Link></p>
             <AddressBook />
         </section>
     );

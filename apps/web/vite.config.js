@@ -11,6 +11,8 @@ const POLICY = [
   "connect-src 'self' http://localhost:3000 ws://localhost:3000",
   "frame-ancestors 'none'",
 ].join("; ")
+// the storefront's pages (Next.js): the home page, sale, products, categories, the shop's information pages, Next's own files
+const STOREFRONT = "^/($|sale($|\\?)|products/|categories/|terms$|privacy$|returns$|contact$|_next/|__nextjs|sitemap\\.xml|robots\\.txt)"
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), tailwindcss()],
@@ -25,7 +27,7 @@ export default defineConfig({
       // the storefront's browser code calls the API on this same address, as it does in production
       "/api": "http://localhost:3000",
       // the storefront's pages: one address for both apps in development, like one domain in production
-      "^/($|sale($|\\?)|products/|categories/|_next/|__nextjs|sitemap\\.xml|robots\\.txt)": { target: "http://localhost:3001", ws: true }
+      [STOREFRONT]: { target: "http://localhost:3001", ws: true }
     }
   },
   // the built site, served by `vite preview`, as a web host would: with the policy header

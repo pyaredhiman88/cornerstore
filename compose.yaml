@@ -26,6 +26,8 @@ services:
     logging: *logging
     env_file: .env.production
     environment:
+      # one proxy in front: Caddy. Its X-Forwarded-For tells the API who the customer really is.
+      TRUST_PROXY: "1"
       DATABASE_URL: postgresql://cornerstore:${DB_PASSWORD}@db:5432/cornerstore
       S3_ENDPOINT: http://storage:3900
       S3_ACCESS_KEY: ${S3_ACCESS_KEY}
@@ -108,6 +110,8 @@ services:
     logging: *logging
     env_file: .env.staging
     environment:
+      # one proxy in front: Caddy. Its X-Forwarded-For tells the API who the customer really is.
+      TRUST_PROXY: "1"
       DATABASE_URL: postgresql://cornerstore:${STAGING_DB_PASSWORD}@staging-db:5432/cornerstore_staging
     depends_on: [staging-db]
     healthcheck:

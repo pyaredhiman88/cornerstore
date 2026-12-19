@@ -1,4 +1,5 @@
 import { prisma } from "../db.js";
+import { config } from "../config.js";
 import { HttpError } from "../lib/HttpError.js";
 import { cartSubtotal, discountFor, orderTotal } from "../lib/money.js";
 import { cartDiscountFor } from "./discountService.js";
@@ -6,6 +7,7 @@ import { changeOrderStatus } from "../lib/orderStatus.js";
 import { publish } from "../lib/events.js";
 import { announceStock } from "../lib/stockEvents.js";
 import { toCsv } from "../lib/csv.js";
+import { taxFor } from "./checkoutService.js";
 
 // Demo orders for the seed only (Section 12): no cart, no checks. Customers order through placeOrder.
 export async function seedOrder(userId, items) {
@@ -29,10 +31,16 @@ export async function seedOrder(userId, items) {
 
 // Four steps, all or none. Every query inside uses tx: one that doesn't runs outside, and a rollback can't undo it.
 export async function placeOrder(userId, { addressId, expectedTotal }) {
+    // The tax first, outside the transaction: a call to another company doesn't belong inside a database lock.
+    // Inside, priceOrder checks the cart is still the one the tax was worked out for.
+    const before = await loadCheckout(prisma, userId, addressId);
+    const subtotalBefore = cartSubtotal(before.rows.map(r => ({ price: r.product.priceCents, quantity: r.quantity })));
+    const discountBefore = before.discount ? discountFor(subtotalBefore, before.discount.percent) : 0;
+    const taxed = await taxFor(prisma, userId, addressId, before.rows, discountBefore);
     const placed = await prisma.$transaction(async (tx) => {
         const { discount, address, rows } = await loadCheckout(tx, userId, addressId);
         await takeStock(tx, rows);
-        const priced = priceOrder(rows, discount, expectedTotal);
+        const priced = priceOrder(rows, discount, expectedTotal, taxed);
         return writeOrder(tx, userId, address, discount, priced);
     }).catch(err => {
         // P2002: two orders raced with the same code, and the unique rule on (user, code) let only one through
@@ -75,24 +83,33 @@ async function takeStock(tx, rows) {
     }
 }
 
-function priceOrder(rows, discount, expectedTotal) {
-    const lines = rows.map(r => ({
-        productId: r.productId, name: r.product.name, price: r.product.priceCents, quantity: r.quantity
-    }));
+function priceOrder(rows, discount, expectedTotal, taxed) {
+    // the tax was worked out for exactly these lines: if the cart changed since, it's the wrong tax
+    const same = rows.length === taxed.lines.length && rows.every(r => taxed.lines.some(t => t.productId === r.productId));
+    if (!same) {
+        throw new HttpError("Your cart changed while we were working out the tax. Please review your order.", 409, "PRICE_CHANGED");
+    }
+    const lines = rows.map(r => {
+        const t = taxed.lines.find(t => t.productId === r.productId);
+        return { productId: r.productId, name: r.product.name, price: r.product.priceCents, quantity: r.quantity,
+            tax: t.taxCents, rate: t.rate, region: t.region };
+    });
     const subtotal = cartSubtotal(lines);
     const discountCents = discount ? discountFor(subtotal, discount.percent) : 0;
-    const total = orderTotal(subtotal, discountCents);
+    const total = orderTotal(subtotal, discountCents) + taxed.tax;
     // the browser's total is a question, never an amount: compare it, don't use it
     if (total !== expectedTotal) {
         throw new HttpError("The price of an item in your cart has changed. Please review your order.", 409, "PRICE_CHANGED");
     }
-    return { lines, discountCents, total };
+    return { lines, discountCents, total, taxed };
 }
 
-async function writeOrder(tx, userId, address, discount, { lines, discountCents, total }) {
+async function writeOrder(tx, userId, address, discount, { lines, discountCents, total, taxed }) {
     const order = await tx.order.create({
         data: {
             userId, status: "pending", totalCents: total,
+            taxCents: taxed.tax, shippingTaxCents: taxed.shippingTax, taxCalculationId: taxed.calculationId,
+            termsVersion: config.TERMS_VERSION,
             discountCode: discount?.code ?? null, discountPercent: discount?.percent ?? null, discountCents,
             shipName: address.fullName, shipLine1: address.line1, shipLine2: address.line2,
             shipCity: address.city, shipPostcode: address.postcode, shipCountry: address.country
@@ -100,7 +117,8 @@ async function writeOrder(tx, userId, address, discount, { lines, discountCents,
     });
     await tx.orderItem.createMany({
         data: lines.map(l => ({
-            orderId: order.id, productId: l.productId, quantity: l.quantity, unitPriceCents: l.price, productName: l.name
+            orderId: order.id, productId: l.productId, quantity: l.quantity, unitPriceCents: l.price, productName: l.name,
+            taxCents: l.tax, taxRate: l.rate, taxRegion: l.region
         }))
     });
     await tx.cartItem.deleteMany({ where: { userId } });
@@ -149,20 +167,29 @@ export async function exportMyOrdersCsv(userId) {
 
 // One order, and only if it's theirs: id and user in the same query
 export async function getMyOrder(userId, id) {
-    const order = await prisma.order.findFirst({ where: { id, userId }, include: { items: { orderBy: { productId: "asc" } } } });
+    const order = await prisma.order.findFirst({
+        where: { id, userId }, include: { items: { orderBy: { productId: "asc" } }, invoices: true }
+    });
     if (!order) throw new HttpError("No such order", 404, "ORDER_NOT_FOUND");
-    return toPublicOrder(order);
+    // which documents exist, so the page can offer them: the invoice, and a credit note for each refund
+    const documents = order.invoices.filter(i => i.fileKey).map(i => ({ number: i.number, kind: i.kind }));
+    return { ...toPublicOrder(order), documents };
 }
 
 // The order answers from its own copies: names, prices and the address as they were when it was placed
 export function toPublicOrder(o) {
     const lines = o.items.map(i => ({
-        productId: i.productId, name: i.productName, price: i.unitPriceCents, quantity: i.quantity, lineTotal: i.unitPriceCents * i.quantity
+        productId: i.productId, name: i.productName, price: i.unitPriceCents, quantity: i.quantity,
+        lineTotal: i.unitPriceCents * i.quantity,
+        tax: i.taxCents ?? 0, taxRate: i.taxRate ?? null, taxRegion: i.taxRegion ?? null
     }));
-    const subtotal = cartSubtotal(lines), total = o.totalCents ?? subtotal;
+    const subtotal = cartSubtotal(lines), total = o.totalCents ?? subtotal, tax = o.taxCents ?? 0;
     const address = o.shipName ? { fullName: o.shipName, line1: o.shipLine1, line2: o.shipLine2, city: o.shipCity,
         postcode: o.shipPostcode, country: o.shipCountry } : null;
-    return { id: o.id, status: o.status, createdAt: o.createdAt, lines, subtotal, shipping: total - subtotal, total, address };
+    const discount = o.discountCents ?? 0;
+    const shipping = total - subtotal + discount - tax;
+    return { id: o.id, status: o.status, createdAt: o.createdAt, lines, subtotal, discount, shipping, tax, total, address,
+        refunded: o.refundedCents ?? 0 };
 }
 
 // Cancel an unpaid order: the status, the event and every item's stock, together, and only once

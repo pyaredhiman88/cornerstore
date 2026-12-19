@@ -33,6 +33,7 @@ class Review {
     required this.subtotal,
     required this.shipping,
     required this.total,
+    this.tax,
   });
 
   final bool canCheckout;
@@ -40,6 +41,8 @@ class Review {
   final int subtotal;
   final int shipping;
   final int total;
+  // null until a delivery address is chosen: the tax service needs to know where it's going
+  final int? tax;
 
   factory Review.fromJson(Map<String, dynamic> json) => Review(
     canCheckout: json['canCheckout'] as bool,
@@ -50,5 +53,6 @@ class Review {
     subtotal: json['subtotal'] as int,
     shipping: json['shipping'] as int,
     total: json['total'] as int,
+    tax: json['tax'] as int?,
   );
 }

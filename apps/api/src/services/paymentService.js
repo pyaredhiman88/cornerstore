@@ -14,9 +14,14 @@ export function paymentLines(order) {
     const subtotal = order.items.reduce((sum, i) => sum + i.unitPriceCents * i.quantity, 0);
     const discountCents = order.discountCents ?? 0;
     // shipping is judged on the subtotal before the discount, so it's what's left once the discount is put back
-    const shipping = order.totalCents - subtotal + discountCents;
+    const tax = order.taxCents ?? 0;
+    const shipping = order.totalCents - subtotal + discountCents - tax;
     if (shipping > 0) {
         lineItems.push({ quantity: 1, price_data: { currency: "usd", unit_amount: shipping, product_data: { name: "Shipping" } } });
+    }
+    // the tax we were told when the order was placed: its own line, never worked out again
+    if (tax > 0) {
+        lineItems.push({ quantity: 1, price_data: { currency: "usd", unit_amount: tax, product_data: { name: "Tax" } } });
     }
     // a check that costs nothing: what we send Stripe must add up to the order's total
     const sent = lineItems.reduce((sum, l) => sum + l.price_data.unit_amount * l.quantity, 0) - discountCents;
