@@ -1,0 +1,35 @@
+# The store on our own machine, squeezed into the size of a small rented server, so we can load test it.
+# Nothing here is a real secret: it never leaves this computer.
+name: cornerstore-scale
+
+services:
+  db:
+    image: postgres:18
+    command: ["postgres", "-c", "shared_preload_libraries=pg_stat_statements"]
+    environment:
+      POSTGRES_USER: cornerstore
+      POSTGRES_PASSWORD: practice
+      POSTGRES_DB: cornerstore
+    ports: ["127.0.0.1:5440:5432"]
+    volumes: [scale-db:/var/lib/postgresql]
+    cpus: 1
+    mem_limit: 1g
+    shm_size: 256m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cornerstore"]
+      interval: 2s
+      retries: 30
+
+  api:
+    build: { context: ./apps, dockerfile: api/Dockerfile }
+    env_file: load/practice.env
+    environment:
+      DATABASE_URL: postgresql://cornerstore:practice@db:5432/cornerstore
+    ports: ["127.0.0.1:4000:3000"]
+    cpus: 1
+    mem_limit: 512m
+    depends_on:
+      db: { condition: service_healthy }
+
+volumes:
+  scale-db:
