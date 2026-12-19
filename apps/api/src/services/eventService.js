@@ -47,13 +47,15 @@ export async function funnel(days = 7) {
     const [visitors] =
         await prisma.$queryRaw`SELECT COUNT(DISTINCT visitor)::int AS n FROM events
                                WHERE kind = 'page_view' AND at >= ${since}`;
-    const steps = await prisma.event.groupBy({ by: ["kind"], where: { at: { gte: since } }, _count: true });
-    const count = kind => steps.find(s => s.kind === kind)?._count ?? 0;
+    // every step in visitors too, like the first: a visitor who opens checkout twice is still one visitor
+    const steps = await prisma.$queryRaw`SELECT kind, COUNT(DISTINCT visitor)::int AS visitors, COUNT(*)::int AS events
+                                         FROM events WHERE at >= ${since} GROUP BY kind`;
+    const count = (kind, what = "visitors") => steps.find(s => s.kind === kind)?.[what] ?? 0;
     return [
         { step: "Visited", count: visitors.n },
         { step: "Added to cart", count: count("add_to_cart") },
         { step: "Started checkout", count: count("checkout_started") },
-        { step: "Bought", count: count("order_placed") }
+        { step: "Bought", count: count("order_placed", "events") } // sales come from the server: one event per order
     ];
 }
 

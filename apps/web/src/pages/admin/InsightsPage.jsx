@@ -22,7 +22,7 @@ function InsightsPage() {
                     <li key={s.step} className="grid grid-cols-[10rem_1fr_4rem] items-center gap-3">
                         <span>{s.step}</span>
                         <span
-                            className={`h-6 rounded ${i === worst ? "bg-sale" : "bg-brand"}`}
+                            className={`h-6 rounded ${i === worst && drops[worst - 1] > 0 ? "bg-sale" : "bg-brand"}`}
                             style={{ width: `${(100 * s.count) / top}%` }}
                         />
                         <strong className="text-right">{s.count}</strong>
