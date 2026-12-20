@@ -9,5 +9,6 @@ ENV NODE_ENV=production
 ARG GIT_SHA=dev
 ENV GIT_SHA=$GIT_SHA
 EXPOSE 3000
-# apply any new migrations, then start the server
-CMD ["sh", "-c", "npx prisma migrate deploy --config prisma7.config.ts && node src/server.js"]
+# apply any new migrations, then start the server.
+# exec: node takes the shell's place, so Docker's "please stop" reaches it
+CMD ["sh", "-c", "npx prisma migrate deploy --config prisma7.config.ts && exec node src/server.js"]
