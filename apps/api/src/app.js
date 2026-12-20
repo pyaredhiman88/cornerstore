@@ -80,7 +80,7 @@ v1.use("/consents", consentRouter);
 v1.use("/events", eventRouter);
 v1.use("/admin", requireUser, requireRole("admin"), adminRouter);
 // a ticket for the live line, for clients that have no cookie (the phone app)
-v1.post("/realtime/ticket", requireUser, (req, res) => res.json({ ticket: createTicket(req.user.id) }));
+v1.post("/realtime/ticket", requireUser, async (req, res) => res.json({ ticket: await createTicket(req.user.id) }));
 app.use("/api/v1", v1);
 
 // which commit is running: after a deploy, the pipeline asks

@@ -1,17 +1,15 @@
 import crypto from "node:crypto";
+import { keep, take } from "./shared.js";
 
-// Each challenge is used once: taking it removes it. Kept for five minutes.
-const challenges = new Map();
-const FIVE_MINUTES = 5 * 60 * 1000;
+// Each challenge is used once: taking it removes it. Kept for five minutes, where every copy of the API can find it.
+const FIVE_MINUTES = 5 * 60;
 
-export function keepChallenge(challenge) {
+export async function keepChallenge(challenge) {
     const id = crypto.randomUUID();
-    challenges.set(id, { challenge, expires: Date.now() + FIVE_MINUTES });
+    await keep(`challenge:${id}`, challenge, FIVE_MINUTES);
     return id;
 }
 
 export function takeChallenge(id) {
-    const entry = challenges.get(id);
-    challenges.delete(id);
-    return entry && entry.expires > Date.now() ? entry.challenge : null;
+    return take(`challenge:${id}`);
 }

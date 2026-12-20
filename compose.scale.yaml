@@ -29,17 +29,26 @@ services:
       # two proxies in front: the crowd, pretending to be many visitors, and nginx
       TRUST_PROXY: "2"
       REDIS_CACHE_URL: redis://redis-cache:6379
+      REDIS_STATE_URL: redis://redis-state:6379
     cpus: 1
     mem_limit: 512m
     depends_on:
       db: { condition: service_healthy }
       redis-cache: { condition: service_started }
+      redis-state: { condition: service_started }
 
   # the cache: at most 100 MB, and when that's full, the copies nobody has asked for lately go first
   redis-cache:
     image: redis:8.8
     command: ["redis-server", "--maxmemory", "100mb", "--maxmemory-policy", "allkeys-lru", "--save", ""]
     ports: ["127.0.0.1:6380:6379"]
+
+  # what the copies must agree on: written to disk, and when it's full it refuses instead of forgetting
+  redis-state:
+    image: redis:8.8
+    command: ["redis-server", "--maxmemory", "100mb", "--maxmemory-policy", "noeviction", "--appendonly", "yes"]
+    ports: ["127.0.0.1:6381:6379"]
+    volumes: [scale-state:/data]
 
   # the door: the only address anybody outside can reach. Copies of the API: up -d --scale api=3
   door:
@@ -88,3 +97,4 @@ services:
 
 volumes:
   scale-db:
+  scale-state:

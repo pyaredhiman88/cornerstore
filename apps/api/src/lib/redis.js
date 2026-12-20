@@ -20,3 +20,5 @@ function connect(name, url) {
 
 // Copies of answers we can always work out again. No address in .env: no cache, and the store still works
 export const cacheRedis = connect("cache", config.REDIS_CACHE_URL);
+// What all our copies must agree on. A second Redis, saved to disk, that never throws a key away early
+export const stateRedis = connect("state", config.REDIS_STATE_URL);

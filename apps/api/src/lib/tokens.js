@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import jwt from "jsonwebtoken";
 import { config } from "../config.js";
 
@@ -6,7 +7,7 @@ const FIFTEEN_MINUTES = 15 * 60;
 
 // The session itself is a purpose token too: purpose "session", so a pending two-step token (or any other) can't pass for one
 export function signToken(user) {
-    return signPurposeToken("session", { sub: user.id, role: user.role }, FIFTEEN_MINUTES);
+    return signPurposeToken("session", { sub: user.id, role: user.role, jti: crypto.randomUUID() }, FIFTEEN_MINUTES);
 }
 
 export function readSessionToken(token) {

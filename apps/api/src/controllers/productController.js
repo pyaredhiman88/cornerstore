@@ -3,7 +3,7 @@ import { idSchema } from "../schemas/productSchemas.js";
 import { readList, productList } from "../lib/listOptions.js";
 import { HttpError } from "../lib/HttpError.js";
 import { prisma } from "../db.js";
-import { events } from "../lib/events.js";
+import { live } from "../lib/events.js";
 import { stockLabel } from "../lib/stockLabel.js";
 
 export async function list(req, res) {
@@ -49,10 +49,10 @@ export async function streamStock(req, res) {
     const send = label => res.write(`data: ${JSON.stringify({ productId: id, label })}\n\n`);
     send(stockLabel(product.stock));   // where it stands now, then every change
     const onChange = event => { if (event.productId === id) send(event.label); };
-    events.on("stock.changed", onChange);
+    live.on("stock.changed", onChange);
     const heartbeat = setInterval(() => res.write(": still here\n\n"), 20_000);
     req.on("close", () => {
-        events.off("stock.changed", onChange);
+        live.off("stock.changed", onChange);
         clearInterval(heartbeat);
         openFrom.set(req.ip, openFrom.get(req.ip) - 1);
     });

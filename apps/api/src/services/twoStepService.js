@@ -3,6 +3,7 @@ import QRCode from "qrcode";
 import { prisma } from "../db.js";
 import { encrypt, decrypt } from "../lib/secretBox.js";
 import { HttpError } from "../lib/HttpError.js";
+import { count } from "../lib/shared.js";
 import { toPublicUser } from "./authService.js";
 
 export async function isOn(userId) {
@@ -54,15 +55,13 @@ export async function disable(userId, code) {
 }
 
 // Rule one: five wrong codes and this pending sign in is cancelled
-const attempts = new Map();
+const FIVE_MINUTES = 5 * 60;
 export async function finishSignIn(userId, pendingId, code) {
-    const tries = (attempts.get(pendingId) ?? 0) + 1;
-    attempts.set(pendingId, tries);
+    const tries = await count(`two-step:${pendingId}`, FIVE_MINUTES);
     if (tries > 5) throw new HttpError("Too many wrong codes. Start again with your password.", 429, "TOO_MANY_CODES");
     const user = await prisma.user.findUnique({ where: { id: userId } });
     if (!user?.totpEnabledAt || !(await checkCode(user, code))) {
         throw new HttpError("That code didn't match", 401, "BAD_CODE");
     }
-    attempts.delete(pendingId);
     return toPublicUser(user);
 }
