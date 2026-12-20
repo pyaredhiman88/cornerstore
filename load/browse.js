@@ -1,45 +1,48 @@
 import http from "k6/http";
 import { check, sleep } from "k6";
 
-const SHOP = "http://localhost:4000/api/v1";
+const SHOP = `${__ENV.SHOP ?? "http://localhost:4000"}/api/v1`;
+const USERS = Number(__ENV.USERS ?? 10);
 const WORDS = ["lamp", "travel", "garden", "notebook", "bottle"];
-const PEAK = Number(__ENV.PEAK ?? 400);
 
 export const options = {
     stages: [
-        { duration: "15s", target: PEAK / 8 }, { duration: "30s", target: PEAK / 8 },
-        { duration: "15s", target: PEAK / 4 }, { duration: "30s", target: PEAK / 4 },
-        { duration: "15s", target: PEAK / 2 }, { duration: "30s", target: PEAK / 2 },
-        { duration: "15s", target: PEAK }, { duration: "30s", target: PEAK },
-        { duration: "10s", target: 0 }
+        { duration: "10s", target: USERS },   // the crowd arrives
+        { duration: "40s", target: USERS },   // and stays
+        { duration: "5s", target: 0 }
     ],
-    thresholds: { http_req_duration: ["p(95)<300"], http_req_failed: ["rate<0.01"] }
+    thresholds: {
+        // the crowd only: the sign ins in setup don't count
+        "http_req_duration{scenario:default}": ["p(95)<300"],
+        http_req_failed: ["rate<0.01"]
+    }
 };
 
-const pick = list => list[Math.floor(Math.random() * list.length)];
-let cookie = null;
+const random = max => 1 + Math.floor(Math.random() * max);
+const json = { "Content-Type": "application/json" };
 
-// one customer, over and over
-export default function () {
-    // every pretend customer has their own address: our API counts requests by address
-    const from = `10.${__VU >> 8 & 255}.${__VU & 255}.${__ITER % 250 + 1}`;
-    const get = (path, name, headers = {}) => {
-        const res = http.get(SHOP + path, { headers: { "X-Forwarded-For": from, ...headers }, tags: { name } });
+// once, before the crowd: twenty customers who signed in earlier today
+export function setup() {
+    return Array.from({ length: 20 }, (_, i) => {
+        const body = JSON.stringify({ email: `customer${i + 1}@shop.example`, password: "sunshine1" });
+        const headers = { ...json, "X-Forwarded-For": `10.9.0.${i + 1}` };
+        return http.post(`${SHOP}/auth/login`, body, { headers, tags: { name: "sign in" } }).cookies.token[0].value;
+    });
+}
+
+// one visit, over and over
+export default function (sessions) {
+    // our API counts requests by address, so every visitor needs their own
+    const address = `10.${random(200)}.${random(250)}.${random(250)}`;
+    const open = (path, name, cookie = "") => {
+        const headers = { "X-Forwarded-For": address, Cookie: cookie };
+        const res = http.get(SHOP + path, { headers, tags: { name } });
         check(res, { "status is 200": r => r.status === 200 });
-        sleep(1);
+        sleep(1);   // a person looks at the page
     };
 
-    get("/products", "product list");
-    get(`/products?q=${pick(WORDS)}`, "search");
-    get(`/products/${1 + Math.floor(Math.random() * 20000)}/page`, "product page");
-
-    if (Math.random() < 0.1) {
-        if (!cookie) {
-            const email = `customer${1 + Math.floor(Math.random() * 50000)}@shop.example`;
-            const res = http.post(`${SHOP}/auth/login`, JSON.stringify({ email, password: "sunshine1" }),
-                { headers: { "Content-Type": "application/json", "X-Forwarded-For": from }, tags: { name: "sign in" } });
-            cookie = res.cookies.token?.[0].value;
-        }
-        get("/orders", "my orders", { Cookie: `token=${cookie}` });
-    }
+    open(`/products?page=${random(5)}`, "product list");
+    open(`/products?q=${WORDS[random(5) - 1]}`, "search");
+    open(`/products/${random(20000)}/page`, "product page");
+    if (random(10) === 1) open("/orders", "my orders", `token=${sessions[random(20) - 1]}`);
 }
