@@ -25,11 +25,20 @@ services:
     env_file: load/practice.env
     environment:
       DATABASE_URL: postgresql://cornerstore:practice@db:5432/cornerstore
-    ports: ["127.0.0.1:4000:3000", "127.0.0.1:9464:9464"]
+      DB_POOL_SIZE: "4"
+      # two proxies in front: the crowd, pretending to be many visitors, and nginx
+      TRUST_PROXY: "2"
     cpus: 1
     mem_limit: 512m
     depends_on:
       db: { condition: service_healthy }
+
+  # the door: the only address anybody outside can reach. Copies of the API: up -d --scale api=3
+  door:
+    image: nginx:1.30
+    ports: ["127.0.0.1:4000:80"]
+    volumes: ["./ops/nginx.conf:/etc/nginx/nginx.conf:ro"]
+    depends_on: [api]
 
   # the crowd: k6 in a container beside the store, so nothing on the road between them gets in the way.
   # npm run crowd -- -e USERS=400
@@ -37,7 +46,7 @@ services:
     image: grafana/k6:2.4.0
     profiles: [crowd]
     environment:
-      SHOP: http://api:3000
+      SHOP: http://door
     working_dir: /load
     volumes: ["./load:/load:ro"]
 
