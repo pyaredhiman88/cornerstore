@@ -11,6 +11,8 @@ const envSchema = z.object({
     DATABASE_URL: z.url(),
     // how many connections this copy of the API keeps open to the database
     DB_POOL_SIZE: z.coerce.number().int().min(1).max(50).default(10),
+    // the cache: copies of catalogue answers. Left out: every answer comes from the database
+    REDIS_CACHE_URL: z.url().optional(),
     JWT_SECRET: z.string().min(32, "JWT_SECRET must be at least 32 characters"),
     // a secret key (sk_) or a restricted key (rk_), test or live
     STRIPE_SECRET_KEY: z.string().regex(/^(sk|rk)_(test|live)_/, "STRIPE_SECRET_KEY must be an sk_ or rk_ key, test_ or live_"),

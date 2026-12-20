@@ -1,0 +1,64 @@
+import client from "prom-client";
+import { cacheRedis as redis } from "./redis.js";
+import { logger } from "../logger.js";
+
+const lookups = new client.Counter({
+    name: "cache_lookups_total", help: "Questions asked of the cache", labelNames: ["result"]
+});
+
+// Change this when the shape of a cached answer changes: the old copies are never asked for again
+const SHAPE = "v1";
+
+// Look in the cache first. Not there: work it out, and leave a copy for whoever asks next.
+export async function cached(key, seconds, load) {
+    const name = `${SHAPE}:${key}`;
+    const copy = await read(name);
+    if (copy) {
+        lookups.inc({ result: "hit" });
+        return JSON.parse(copy);
+    }
+    lookups.inc({ result: "miss" });
+    return once(name, async () => {
+        const answer = await load();
+        await write(name, seconds, answer);
+        return answer;
+    });
+}
+
+// A popular copy runs out and a hundred requests miss together: the first one asks the database, the rest wait for it
+const loading = new Map();
+function once(name, work) {
+    if (!loading.has(name)) loading.set(name, work().finally(() => loading.delete(name)));
+    return loading.get(name);
+}
+
+// A cache that's away costs speed, never an error: both of these log, and carry on
+async function read(name) {
+    if (!redis) return null;
+    try {
+        return await redis.get(name);
+    } catch (err) {
+        lookups.inc({ result: "unavailable" });
+        logger.warn({ err: err.message }, "cache read failed");
+        return null;
+    }
+}
+
+async function write(name, seconds, answer) {
+    if (!redis) return;
+    // a little earlier or later each time, so copies made together don't all run out together
+    const life = Math.round(seconds * (0.9 + Math.random() * 0.2));
+    try {
+        await redis.set(name, JSON.stringify(answer), { EX: life });
+    } catch (err) {
+        logger.warn({ err: err.message }, "cache write failed");
+    }
+}
+
+// The same question always makes the same key: every field the answer depends on, in order. URLSearchParams escapes the
+// values, so a search for "lamp&page=2" can't pretend to be somebody else's question.
+export function keyFrom(query) {
+    const fields = new URLSearchParams(Object.entries(query).filter(([, value]) => value != null));
+    fields.sort();
+    return fields.toString();
+}

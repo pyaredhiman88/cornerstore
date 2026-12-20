@@ -28,10 +28,18 @@ services:
       DB_POOL_SIZE: "4"
       # two proxies in front: the crowd, pretending to be many visitors, and nginx
       TRUST_PROXY: "2"
+      REDIS_CACHE_URL: redis://redis-cache:6379
     cpus: 1
     mem_limit: 512m
     depends_on:
       db: { condition: service_healthy }
+      redis-cache: { condition: service_started }
+
+  # the cache: at most 100 MB, and when that's full, the copies nobody has asked for lately go first
+  redis-cache:
+    image: redis:8.8
+    command: ["redis-server", "--maxmemory", "100mb", "--maxmemory-policy", "allkeys-lru", "--save", ""]
+    ports: ["127.0.0.1:6380:6379"]
 
   # the door: the only address anybody outside can reach. Copies of the API: up -d --scale api=3
   door:

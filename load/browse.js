@@ -19,6 +19,8 @@ export const options = {
 };
 
 const random = max => 1 + Math.floor(Math.random() * max);
+// most people look at the same few products
+const popular = () => random(10) > 2 ? random(200) : random(20000);
 const json = { "Content-Type": "application/json" };
 
 // once, before the crowd: twenty customers who signed in earlier today
@@ -43,6 +45,6 @@ export default function (sessions) {
 
     open(`/products?page=${random(5)}`, "product list");
     open(`/products?q=${WORDS[random(5) - 1]}`, "search");
-    open(`/products/${random(20000)}/page`, "product page");
+    open(`/products/${popular()}/page`, "product page");
     if (random(10) === 1) open("/orders", "my orders", `token=${sessions[random(20) - 1]}`);
 }
