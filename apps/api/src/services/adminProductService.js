@@ -2,6 +2,7 @@ import { prisma } from "../db.js";
 import { HttpError } from "../lib/HttpError.js";
 import { slugify } from "../lib/slug.js";
 import { audit } from "../lib/audit.js";
+import { forgetProduct } from "../lib/cache.js";
 
 const SORT_FIELD = { name: "name", price: "priceCents", stock: "stock", createdAt: "createdAt" };
 
@@ -57,6 +58,7 @@ export async function createProduct({ category, price, ...fields }) {
     const p = await prisma.product.create({
         data: { image: "/images/placeholder.svg", ...fields, slug: await newSlug(fields.name), priceCents: price, categoryId: await categoryId(category) }
     });
+    await forgetProduct(p.id);
     return getAdminProduct(p.id);
 }
 
@@ -77,5 +79,6 @@ export async function updateProduct(id, { category, price, ...fields }, byUserId
         await audit(tx, byUserId, "product.updated", "product", id,
             Object.fromEntries(changed.map(k => [k, before[k]])), Object.fromEntries(changed.map(k => [k, data[k]])));
     });
+    await forgetProduct(id);
     return getAdminProduct(id);
 }

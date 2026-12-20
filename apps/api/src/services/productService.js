@@ -1,7 +1,7 @@
 import { prisma } from "../db.js";
 import { stockLabel } from "../lib/stockLabel.js";
 import { HttpError } from "../lib/HttpError.js";
-import { cached, keyFrom } from "../lib/cache.js";
+import { cached, cachedList, keyFrom } from "../lib/cache.js";
 import { reviewPage, reviewSummary } from "./reviewService.js";
 
 const SORT_FIELD = { name: "name", price: "priceCents", createdAt: "createdAt" };
@@ -25,7 +25,7 @@ const ONE_MINUTE = 60;
 // The same list for every customer, so one copy serves them all. The key holds everything the answer depends on.
 export function listProducts(list) {
     const key = keyFrom({ ...list.filters, sort: list.applied.sort, page: list.page, limit: list.limit });
-    return cached(`products:${key}`, ONE_MINUTE, () => findProducts(list));
+    return cachedList(`products:${key}`, ONE_MINUTE, () => findProducts(list));
 }
 
 async function findProducts({ filters, sort, page, limit, applied }) {

@@ -25,6 +25,26 @@ export async function cached(key, seconds, load) {
     });
 }
 
+// One product sits in many lists, and nobody can name them all. So every list carries the catalogue's version in its key:
+// when a product changes the number goes up, and every old list is forgotten at once. They run out by themselves.
+const VERSION = `${SHAPE}:catalogue-version`;
+
+export async function cachedList(key, seconds, load) {
+    const version = (await read(VERSION)) ?? "0";
+    return cached(`lists-${version}:${key}`, seconds, load);
+}
+
+// Call this after the database has committed, never before: a customer reading in between would put the old price back.
+export async function forgetProduct(id) {
+    if (!redis) return;
+    try {
+        await redis.multi().del(`${SHAPE}:product:${id}`).incr(VERSION).exec();
+    } catch (err) {
+        // the old copies run out within a minute anyway, but somebody should know
+        logger.error({ id, err: err.message }, "cache not cleared: old prices for up to a minute");
+    }
+}
+
 // A popular copy runs out and a hundred requests miss together: the first one asks the database, the rest wait for it
 const loading = new Map();
 function once(name, work) {
