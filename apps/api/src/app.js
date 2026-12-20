@@ -6,6 +6,7 @@ import { config } from "./config.js";
 import { prisma } from "./db.js";
 import { requestId } from "./middleware/requestId.js";
 import { logRequests } from "./middleware/logRequests.js";
+import { measureRequests } from "./metrics.js";
 import { notFound } from "./middleware/notFound.js";
 import { handleErrors } from "./middleware/handleErrors.js";
 import { generalLimit } from "./middleware/rateLimits.js";
@@ -49,6 +50,7 @@ app.use(helmet({
 app.set("trust proxy", config.TRUST_PROXY);
 app.use(requestId);
 app.use(logRequests);
+app.use(measureRequests);
 app.use(cors({ origin: config.CORS_ORIGIN, credentials: true }));
 app.use(generalLimit);
 // before express.json: the webhook needs its raw body

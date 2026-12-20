@@ -1,6 +1,7 @@
 import { app } from "./app.js";
 import { config } from "./config.js";
 import { logger } from "./logger.js";
+import { startMetrics } from "./metrics.js";
 import { startSockets } from "./realtime/socket.js";
 import { startNotifications } from "./services/notificationService.js";
 import { startDeletions } from "./services/privacyService.js";
@@ -9,6 +10,8 @@ import { rollUpEvents } from "./services/eventService.js";
 const server = app.listen(config.PORT, () => {
     logger.info(`Server running on http://localhost:${config.PORT}`);
 });
+// the gauges, on a port of their own
+startMetrics();
 // the same server and port: requests that ask to upgrade go to the socket code
 startSockets(server);
 // and when an order ships, the customer's phones hear about it
