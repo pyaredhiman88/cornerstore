@@ -68,6 +68,8 @@ app.use(cookieParser());
 const v1 = express.Router();
 v1.use("/products", productRouter);
 v1.use("/categories", categoryRouter);
+// Everything below here can depend on who's asking: no browser, proxy or CDN may keep a copy
+v1.use((req, res, next) => { res.set("Cache-Control", "private, no-store"); next(); });
 v1.use("/orders", orderRouter);
 v1.use("/auth", authRouter);
 v1.use("/me", meRouter);
