@@ -2,11 +2,13 @@ import { readFile } from "node:fs/promises";
 import request from "supertest";
 import { prisma } from "../src/db.js";
 import { app } from "../src/app.js";
+import { stateRedis } from "../src/lib/redis.js";
 
 const seed = await readFile(new URL("./seed.sql", import.meta.url), "utf8");
 
 // Every test that changes data starts from the same shop: empty every table, then load the seed again
 export async function resetDatabase() {
+    await stateRedis?.flushDb();
     const tables = await prisma.$queryRaw`
         SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> '_prisma_migrations'`;
     const list = tables.map(t => `"${t.tablename}"`).join(", ");

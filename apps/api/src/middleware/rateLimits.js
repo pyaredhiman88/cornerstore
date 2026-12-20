@@ -1,10 +1,20 @@
 import { rateLimit } from "express-rate-limit";
+import { RedisStore } from "rate-limit-redis";
 import { config } from "../config.js";
+import { stateRedis } from "../lib/redis.js";
 
 const FIFTEEN_MINUTES = 15 * 60 * 1000;
 
+// One count for all our copies, in Redis. With no Redis, the package counts in this process's memory.
+// Redis away: let the request through. Sign in still has its own brake, per account, in the database.
+const shared = name => ({
+    store: stateRedis ? new RedisStore({ prefix: `limit:${name}:`, sendCommand: (...args) => stateRedis.sendCommand(args) }) : undefined,
+    passOnStoreError: true
+});
+
 // Everything: plenty for a person using the shop, a ceiling for a script
 export const generalLimit = rateLimit({
+    ...shared("general"),
     windowMs: FIFTEEN_MINUTES,
     limit: 300,
     // counted in production only: in development and tests, our own storefront server and test suites are one address
@@ -17,6 +27,7 @@ export const generalLimit = rateLimit({
 
 // Anything that checks a secret: ten failed attempts per window (a successful sign in doesn't count)
 export const authLimit = rateLimit({
+    ...shared("auth"),
     windowMs: FIFTEEN_MINUTES,
     limit: 10,
     skipSuccessfulRequests: true,
@@ -27,6 +38,7 @@ export const authLimit = rateLimit({
 
 // Uploads: every one is a file we open and store. Counted per account (both routes need a sign in), in every environment
 export const uploadLimit = rateLimit({
+    ...shared("upload"),
     windowMs: FIFTEEN_MINUTES,
     limit: 30,
     keyGenerator: req => "user:" + req.user.id,
@@ -38,6 +50,7 @@ export const uploadLimit = rateLimit({
 // Exports: every one reads all of an account's orders and lines. Nobody needs more than a few a window.
 // Counted per account (the route needs a sign in), in every environment
 export const exportLimit = rateLimit({
+    ...shared("export"),
     windowMs: FIFTEEN_MINUTES,
     limit: 10,
     keyGenerator: req => "user:" + req.user.id,
