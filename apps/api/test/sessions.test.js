@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, beforeEach } from "vitest";
 import request from "supertest";
 import { app } from "../src/app.js";
 import { resetDatabase } from "./helpers.js";
