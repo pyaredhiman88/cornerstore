@@ -50,6 +50,8 @@ model Product {
 
   @@index([categoryId])
   @@index([priceCents])
+  // search looks for a word anywhere in the name: an index of three-letter pieces
+  @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "products_name_trgm_idx")
   @@map("products")
 }
 
@@ -121,6 +123,8 @@ model Order {
 
   @@unique([userId, discountCode])
   @@index([userId])
+  // the admin's list: the newest first
+  @@index([createdAt, id])
   @@map("orders")
 }
 

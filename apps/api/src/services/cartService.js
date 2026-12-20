@@ -84,16 +84,23 @@ export async function clearCart(userId) {
     return getCart(userId);
 }
 
-// After sign in, the browser's items join the saved cart (never more than the stock, or 20)
+// After sign in, the browser's items join the saved cart (never more than the stock, or 20).
+// Two questions for the whole list, then one write: the same handful of queries for one item or for fifty.
 export async function mergeCart(userId, items) {
-    for (const { productId, quantity } of items) {
-        const product = await activeProduct(productId);
-        if (!product || product.stock === 0) continue;
-        const key = { userId_productId: { userId, productId } };
-        const saved = await prisma.cartItem.findUnique({ where: key });
-        const wanted = allowedQuantity(product, (saved?.quantity ?? 0) + quantity);
-        await prisma.cartItem.upsert({ where: key, update: { quantity: wanted }, create: { userId, productId, quantity: wanted } });
-    }
+    const productId = { in: items.map(i => i.productId) };
+    const [products, saved] = await Promise.all([
+        prisma.product.findMany({ where: { id: productId, isActive: true, stock: { gt: 0 } } }),
+        prisma.cartItem.findMany({ where: { userId, productId } })
+    ]);
+    const rows = products.map(product => {
+        const all = [...saved, ...items].filter(i => i.productId === product.id);
+        const wanted = all.reduce((sum, i) => sum + i.quantity, 0);
+        return { userId, productId: product.id, quantity: allowedQuantity(product, wanted) };
+    });
+    await prisma.$transaction([
+        prisma.cartItem.deleteMany({ where: { userId, productId: { in: products.map(p => p.id) } } }),
+        prisma.cartItem.createMany({ data: rows })
+    ]);
     return getCart(userId);
 }
 
