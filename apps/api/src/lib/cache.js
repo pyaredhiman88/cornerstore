@@ -35,10 +35,12 @@ export async function cachedList(key, seconds, load) {
 }
 
 // Call this after the database has committed, never before: a customer reading in between would put the old price back.
-export async function forgetProduct(id) {
+// lists: false when nothing a list shows has changed: in a sale, every order would empty the whole cache.
+export async function forgetProduct(id, { lists = true } = {}) {
     if (!redis) return;
     try {
-        await redis.multi().del(`${SHAPE}:product:${id}`).incr(VERSION).exec();
+        await redis.del(`${SHAPE}:product:${id}`);
+        if (lists) await redis.incr(VERSION);
     } catch (err) {
         // the old copies run out within a minute anyway, but somebody should know
         logger.error({ id, err: err.message }, "cache not cleared: old prices for up to a minute");

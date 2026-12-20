@@ -28,6 +28,16 @@ describe.skipIf(!cacheRedis)("the catalogue cache", () => {
         expect(product.body.price).toBe(before.price + 100);
     });
 
+    it("a delivery puts \"In stock\" back at once", async () => {
+        const admin = await loginAs("admin@cornerstore.example");
+        const { id } = await mugInList();
+        const count = n => admin.post(`/api/v1/admin/products/${id}/stock`).send(n).expect(r => expect(r.status).toBeLessThan(300));
+        await count({ reason: "damaged", change: -30 });
+        expect((await mugInList()).stockLabel).toBe("Out of stock");
+        await count({ reason: "delivery", change: 40 });
+        expect((await mugInList()).stockLabel).toBe("In stock");
+    });
+
     it("answers from the copy, so a change behind our back isn't seen", async () => {
         const before = await mugInList();
         await prisma.product.update({ where: { id: before.id }, data: { priceCents: 1 } });
