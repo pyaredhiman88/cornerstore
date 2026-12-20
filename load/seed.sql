@@ -1,5 +1,6 @@
 -- A shop that has been busy for two years: 20,000 products, 50,000 customers, 500,000 orders.
 \set ON_ERROR_STOP on
+SET client_min_messages = warning;
 CREATE EXTENSION IF NOT EXISTS pg_stat_statements;
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 SELECT setseed(0.42);
