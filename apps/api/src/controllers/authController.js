@@ -5,6 +5,8 @@ import crypto from "node:crypto";
 import { COOKIE, signToken, cookieOptions, signPurposeToken, readPurposeToken } from "../lib/tokens.js";
 import { config } from "../config.js";
 import { logger } from "../logger.js";
+import { endSession } from "../lib/sessions.js";
+import { tokenFrom } from "../middleware/requireUser.js";
 import { securityEvent } from "../lib/securityEvent.js";
 
 export function signIn(res, user) {
@@ -60,7 +62,8 @@ export async function verifyEmail(req, res) {
     res.redirect(config.CORS_ORIGIN + "/account?verified=1");
 }
 
-export function logout(req, res) {
+export async function logout(req, res) {
+    await endSession(tokenFrom(req));
     res.clearCookie(COOKIE, { ...cookieOptions, maxAge: undefined });
     res.status(204).end();
 }

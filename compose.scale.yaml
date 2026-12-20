@@ -1,0 +1,107 @@
+# The store on our own machine, squeezed into the size of a small rented server, so we can load test it.
+# Nothing here is a real secret: it never leaves this computer.
+name: cornerstore-scale
+
+services:
+  db:
+    image: postgres:18
+    command: ["postgres", "-c", "shared_preload_libraries=pg_stat_statements"]
+    environment:
+      POSTGRES_USER: cornerstore
+      POSTGRES_PASSWORD: practice
+      POSTGRES_DB: cornerstore
+    ports: ["127.0.0.1:5440:5432"]
+    volumes: [scale-db:/var/lib/postgresql]
+    cpus: 1
+    mem_limit: 1g
+    shm_size: 256m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cornerstore"]
+      interval: 2s
+      retries: 30
+
+  api:
+    build: { context: ./apps, dockerfile: api/Dockerfile }
+    env_file: load/practice.env
+    environment:
+      DATABASE_URL: postgresql://cornerstore:practice@db:5432/cornerstore
+      DB_POOL_SIZE: "4"
+      # two proxies in front: the crowd, pretending to be many visitors, and nginx
+      TRUST_PROXY: "2"
+      REDIS_CACHE_URL: redis://redis-cache:6379
+      REDIS_STATE_URL: redis://redis-state:6379
+    cpus: 1
+    mem_limit: 512m
+    depends_on:
+      db: { condition: service_healthy }
+      redis-cache: { condition: service_started }
+      redis-state: { condition: service_started }
+
+  # the cache: at most 100 MB, and when that's full, the copies nobody has asked for lately go first
+  redis-cache:
+    image: redis:8.8
+    command: ["redis-server", "--maxmemory", "100mb", "--maxmemory-policy", "allkeys-lru", "--save", ""]
+    ports: ["127.0.0.1:6380:6379"]
+
+  # what the copies must agree on: written to disk, and when it's full it refuses instead of forgetting
+  redis-state:
+    image: redis:8.8
+    command: ["redis-server", "--maxmemory", "100mb", "--maxmemory-policy", "noeviction", "--appendonly", "yes"]
+    ports: ["127.0.0.1:6381:6379"]
+    volumes: [scale-state:/data]
+
+  # the door: the only address anybody outside can reach. Copies of the API: up -d --scale api=3
+  door:
+    image: nginx:1.30
+    ports: ["127.0.0.1:4000:80"]
+    volumes: ["./ops/nginx.conf:/etc/nginx/nginx.conf:ro", "./apps/web/public/images:/srv/images:ro"]
+    depends_on: [api]
+
+  # a depot near the customer: copies of our pictures
+  cdn:
+    image: nginx:1.30
+    ports: ["127.0.0.1:4001:80"]
+    volumes: ["./ops/cdn.conf:/etc/nginx/nginx.conf:ro"]
+    depends_on: [door]
+
+  # the crowd: k6 in a container beside the store, so nothing on the road between them gets in the way.
+  # npm run crowd -- -e USERS=400
+  k6:
+    image: grafana/k6:2.4.0
+    profiles: [crowd]
+    environment:
+      SHOP: http://door
+    working_dir: /load
+    volumes: ["./load:/load:ro"]
+
+  # asks PostgreSQL for its own numbers, and shows them on a metrics page
+  db-metrics:
+    image: prometheuscommunity/postgres-exporter:v0.21.1
+    environment:
+      DATA_SOURCE_NAME: postgresql://cornerstore:practice@db:5432/cornerstore?sslmode=disable
+    depends_on:
+      db: { condition: service_healthy }
+
+  # visits every metrics page, every five seconds, and keeps what it reads
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    ports: ["127.0.0.1:9090:9090"]
+    volumes: ["./ops/prometheus.yml:/etc/prometheus/prometheus.yml:ro"]
+
+  # draws it. No sign in, because only this computer can open it: never do that on a server
+  grafana:
+    image: grafana/grafana:13.3.3
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    ports: ["127.0.0.1:3003:3000"]
+    volumes:
+      - ./ops/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./ops/grafana/dashboards:/var/lib/grafana/dashboards:ro
+
+volumes:
+  scale-db:
+  scale-state:

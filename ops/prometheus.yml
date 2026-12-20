@@ -1,0 +1,13 @@
+global:
+  scrape_interval: 5s
+
+scrape_configs:
+  # every copy of the API answers to the name "api": ask for all their addresses, and visit each one
+  - job_name: api
+    dns_sd_configs:
+      - names: [api]
+        type: A
+        port: 9464
+  - job_name: database
+    static_configs:
+      - targets: [db-metrics:9187]

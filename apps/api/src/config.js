@@ -2,11 +2,19 @@ import { z } from "zod";
 
 const envSchema = z.object({
     PORT: z.coerce.number().int().positive().default(3000),
+    // the metrics page, for Prometheus: never published to the internet
+    METRICS_PORT: z.coerce.number().int().positive().default(9464),
     // how many proxies stand in front of us (Caddy in production: 1). Their X-Forwarded-For is believed, nobody else's.
     TRUST_PROXY: z.coerce.number().int().min(0).max(3).default(0),
     CORS_ORIGIN: z.url(),
     NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
     DATABASE_URL: z.url(),
+    // how many connections this copy of the API keeps open to the database
+    DB_POOL_SIZE: z.coerce.number().int().min(1).max(50).default(10),
+    // the cache: copies of catalogue answers. Left out: every answer comes from the database
+    REDIS_CACHE_URL: z.url().optional(),
+    // what every copy of the API has to agree on: signed-out tokens, attempts, one-time codes. Left out: this copy remembers alone
+    REDIS_STATE_URL: z.url().optional(),
     JWT_SECRET: z.string().min(32, "JWT_SECRET must be at least 32 characters"),
     // a secret key (sk_) or a restricted key (rk_), test or live
     STRIPE_SECRET_KEY: z.string().regex(/^(sk|rk)_(test|live)_/, "STRIPE_SECRET_KEY must be an sk_ or rk_ key, test_ or live_"),

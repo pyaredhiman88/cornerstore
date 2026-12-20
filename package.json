@@ -4,7 +4,9 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "crowd": "docker compose -f compose.scale.yaml run --rm k6 run browse.js",
+    "crowd:signin": "docker compose -f compose.scale.yaml run --rm k6 run sign-in-rush.js"
   },
   "keywords": [],
   "author": "",

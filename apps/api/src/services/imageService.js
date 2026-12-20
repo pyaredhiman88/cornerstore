@@ -4,6 +4,7 @@ import { save, remove } from "../lib/storage.js";
 export { UPLOADS } from "../lib/storage.js";   // the upload tests read the saved files from here
 import { prisma } from "../db.js";
 import { HttpError } from "../lib/HttpError.js";
+import { forgetProduct } from "../lib/cache.js";
 
 const ALLOWED = ["jpeg", "png", "webp"];
 // at most 25 megapixels: a small file can claim a huge picture, and opening it costs us memory and time
@@ -56,5 +57,6 @@ export async function saveProductImage(productId, file, alt, byUserId) {
         await tx.productImage.create({ data: { productId, path: image, width: info.width, height: info.height, byUserId } });
         await tx.product.update({ where: { id: productId }, data: { image, imageAlt: alt } });
     });
+    await forgetProduct(productId);
     return { image, imageAlt: alt, width: info.width, height: info.height };
 }

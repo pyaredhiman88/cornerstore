@@ -2,7 +2,7 @@ import { listMyOrders, getMyOrder, placeOrder, cancelOrder, exportMyOrdersCsv } 
 import { startPayment } from "../services/paymentService.js";
 import { idSchema } from "../schemas/productSchemas.js";
 import { HttpError } from "../lib/HttpError.js";
-import { events, eventsAfter } from "../lib/events.js";
+import { live, eventsAfter } from "../lib/events.js";
 
 export async function list(req, res) {
     res.json(await listMyOrders(req.user.id, req.valid));
@@ -58,12 +58,12 @@ export async function streamEvents(req, res) {
         if (missed) missed.forEach(send);
         else res.write(`data: ${JSON.stringify({ type: "resync" })}\n\n`);
     }
-    events.on("order.status", send);
+    live.on("order.status", send);
     // a comment line every 20 seconds, so nothing in between closes a quiet line
     const heartbeat = setInterval(() => res.write(": still here\n\n"), 20_000);
     // the customer left: stop listening, or the list of listeners grows forever
     req.on("close", () => {
-        events.off("order.status", send);
+        live.off("order.status", send);
         clearInterval(heartbeat);
     });
 }

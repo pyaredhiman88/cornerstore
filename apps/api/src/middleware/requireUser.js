@@ -1,4 +1,5 @@
-import { COOKIE, readSessionToken } from "../lib/tokens.js";
+import { COOKIE } from "../lib/tokens.js";
+import { sessionFrom } from "../lib/sessions.js";
 import { HttpError } from "../lib/HttpError.js";
 import { prisma } from "../db.js";
 
@@ -6,12 +7,16 @@ export const accountClosing = () =>
     new HttpError("This account is being deleted. To keep it, use the link in our email.", 403, "ACCOUNT_CLOSING");
 
 // Authentication: the token from the cookie (web) or an Authorization: Bearer header (the phone app)
-export async function requireUser(req, res, next) {
+export function tokenFrom(req) {
     const header = req.get("Authorization");
-    const token = req.cookies?.[COOKIE] ?? (header?.startsWith("Bearer ") ? header.slice(7) : null);
+    return req.cookies?.[COOKIE] ?? (header?.startsWith("Bearer ") ? header.slice(7) : null);
+}
+
+export async function requireUser(req, res, next) {
+    const token = tokenFrom(req);
     if (!token) throw new HttpError("Please sign in", 401, "NOT_SIGNED_IN");
-    // only a session token: a pending two-step token, signed with the same secret, is refused
-    const payload = readSessionToken(token);
+    // only a session token (a pending two-step token, signed with the same secret, is refused), and not a signed-out one
+    const payload = await sessionFrom(token);
     if (!payload) throw new HttpError("Please sign in again", 401, "NOT_SIGNED_IN");
     // a token from before the password last changed is refused: changing it signs out every device
     const user = await prisma.user.findUnique({

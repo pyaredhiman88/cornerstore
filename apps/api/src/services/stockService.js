@@ -1,5 +1,6 @@
 import { prisma } from "../db.js";
 import { HttpError } from "../lib/HttpError.js";
+import { forgetProduct } from "../lib/cache.js";
 import { announceStock } from "../lib/stockEvents.js";
 
 export const REASONS = ["delivery", "damaged", "return", "stocktake", "correction"];
@@ -8,6 +9,7 @@ export const REASONS = ["delivery", "damaged", "return", "stocktake", "correctio
 // A removal only goes through while there's enough. Both rows, or neither.
 export async function adjustStock(productId, { change, reason, note }, byUserId) {
     const result = await adjustStockOnce(productId, { change, reason, note }, byUserId);
+    await forgetProduct(productId);   // a delivery can bring a product back into every list
     await announceStock([productId]);
     return result;
 }
@@ -31,6 +33,7 @@ async function adjustStockOnce(productId, { change, reason, note }, byUserId) {
 // A stocktake: staff counted the shelf. Still stored as a change, worked out against the stock at that instant.
 export async function countStock(productId, counted, note, byUserId) {
     const result = await countStockOnce(productId, counted, note, byUserId);
+    await forgetProduct(productId);   // a delivery can bring a product back into every list
     await announceStock([productId]);
     return result;
 }

@@ -6,6 +6,7 @@ import { config } from "./config.js";
 import { prisma } from "./db.js";
 import { requestId } from "./middleware/requestId.js";
 import { logRequests } from "./middleware/logRequests.js";
+import { measureRequests } from "./metrics.js";
 import { notFound } from "./middleware/notFound.js";
 import { handleErrors } from "./middleware/handleErrors.js";
 import { generalLimit } from "./middleware/rateLimits.js";
@@ -49,6 +50,7 @@ app.use(helmet({
 app.set("trust proxy", config.TRUST_PROXY);
 app.use(requestId);
 app.use(logRequests);
+app.use(measureRequests);
 app.use(cors({ origin: config.CORS_ORIGIN, credentials: true }));
 app.use(generalLimit);
 // before express.json: the webhook needs its raw body
@@ -66,6 +68,8 @@ app.use(cookieParser());
 const v1 = express.Router();
 v1.use("/products", productRouter);
 v1.use("/categories", categoryRouter);
+// Everything below here can depend on who's asking: no browser, proxy or CDN may keep a copy
+v1.use((req, res, next) => { res.set("Cache-Control", "private, no-store"); next(); });
 v1.use("/orders", orderRouter);
 v1.use("/auth", authRouter);
 v1.use("/me", meRouter);
@@ -78,7 +82,7 @@ v1.use("/consents", consentRouter);
 v1.use("/events", eventRouter);
 v1.use("/admin", requireUser, requireRole("admin"), adminRouter);
 // a ticket for the live line, for clients that have no cookie (the phone app)
-v1.post("/realtime/ticket", requireUser, (req, res) => res.json({ ticket: createTicket(req.user.id) }));
+v1.post("/realtime/ticket", requireUser, async (req, res) => res.json({ ticket: await createTicket(req.user.id) }));
 app.use("/api/v1", v1);
 
 // which commit is running: after a deploy, the pipeline asks
