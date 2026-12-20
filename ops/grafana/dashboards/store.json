@@ -226,7 +226,7 @@
     {
       "id": 6,
       "type": "timeseries",
-      "title": "Database: queries running at the same moment",
+      "title": "Database: connections, and requests waiting for one",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -261,13 +261,61 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(pg_stat_activity_count{datname=\"cornerstore\",state=\"active\"})",
-          "legendFormat": "running"
+          "expr": "sum(db_pool_in_use)",
+          "legendFormat": "in use"
         },
         {
           "refId": "B",
+          "expr": "sum(db_pool_waiting)",
+          "legendFormat": "waiting"
+        },
+        {
+          "refId": "C",
           "expr": "sum(pg_stat_activity_count{datname=\"cornerstore\"})",
-          "legendFormat": "connections open"
+          "legendFormat": "open"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Saturation: how busy the database is",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "showPoints": "never"
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(pg_stat_database_active_time_seconds_total{datname=\"cornerstore\"}[30s])",
+          "legendFormat": "queries running at once, on average"
         }
       ]
     }

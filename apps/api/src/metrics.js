@@ -2,6 +2,7 @@ import http from "node:http";
 import client from "prom-client";
 import { config } from "./config.js";
 import { logger } from "./logger.js";
+import { pool } from "./db.js";
 
 // Node's own vital signs: processor time, memory, event loop lag
 client.collectDefaultMetrics();
@@ -13,6 +14,10 @@ const duration = new client.Histogram({
     labelNames: ["method", "route", "status"],
     buckets: [0.005, 0.01, 0.025, 0.05, 0.1, 0.2, 0.3, 0.5, 1, 2.5, 5, 10]
 });
+
+// The pool: lines in use, and requests waiting for one
+new client.Gauge({ name: "db_pool_in_use", help: "Connections lent out", collect() { this.set(pool.totalCount - pool.idleCount); } });
+new client.Gauge({ name: "db_pool_waiting", help: "Requests waiting for a connection", collect() { this.set(pool.waitingCount); } });
 
 // The route's pattern (/api/v1/products/:id), never the real address: one line per route, not one per product
 function routeOf(req) {
