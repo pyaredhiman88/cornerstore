@@ -99,7 +99,7 @@ export async function mergeCart(userId, items) {
     });
     await prisma.$transaction([
         prisma.cartItem.deleteMany({ where: { userId, productId: { in: products.map(p => p.id) } } }),
-        prisma.cartItem.createMany({ data: rows })
+        prisma.cartItem.createMany({ data: rows, skipDuplicates: true })   // a double click: the other request got there first
     ]);
     return getCart(userId);
 }
