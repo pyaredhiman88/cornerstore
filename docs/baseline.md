@@ -5,6 +5,6 @@ Each visitor opens something about once a second. Goal: P95 under 300 ms. Two ru
 
 | Visitors | Requests a second | P95 | Failed | Database | API |
 |---|---|---|---|---|---|
-| 50 | 41 | about 20 ms | 0 | about 35 % | about 10 % |
-| 100 | 80 | about 30 ms | 0 | about 60 % | about 18 % |
-| 200 | 120 to 137 | about 1 second | 0 | 75 to 98 % | about 20 % |
+| 100 | 81 | about 6 ms | 0 | about 20 % | about 7 % |
+| 300 | 240 | about 7 ms | 0 | about 75 % | about 17 % |
+| 600 | 300 | about 1.3 seconds | 0 | about 86 %, with peaks at 100 % | about 23 % |
