@@ -1,5 +1,6 @@
 import * as email from "./email.js";
 import * as images from "./images.js";
+import * as maintenance from "./maintenance.js";
 
 // Which function does which job: queue name, then job name
 export const handlers = {
@@ -10,6 +11,11 @@ export const handlers = {
     },
     images: {
         resize: images.resize
+    },
+    maintenance: {
+        "cancel unpaid orders": maintenance.cancelUnpaid,
+        "roll up events": maintenance.rollUp,
+        "run deletions": maintenance.deletions
     }
 };
 

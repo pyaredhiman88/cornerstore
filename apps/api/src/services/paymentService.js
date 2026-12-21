@@ -56,10 +56,29 @@ export async function startPayment(userId, orderId, mobile = false) {
         adaptive_pricing: { enabled: false },
         success_url: `${back}/orders/${order.id}/confirmation`,
         cancel_url: `${back}/orders/${order.id}/confirmation?cancelled=1`,
-        metadata: { orderId: String(order.id) }
+        metadata: { orderId: String(order.id) },
+        // the payment page closes by itself after 30 minutes, Stripe's shortest: an old page can't take money later
+        expires_at: Math.floor(Date.now() / 1000) + 30 * 60
     });
     await prisma.payment.create({
         data: { orderId: order.id, providerId: session.id, amountCents: order.totalCents, currency: "usd" }
     });
     return { url: session.url };
 }
+
+// Before an unpaid order is cancelled: close every payment page still open for it.
+// false if the customer finished paying after all: then the order is left alone, and the webhook marks it paid.
+export async function closeCheckout(orderId) {
+    const payments = await prisma.payment.findMany({ where: { orderId, status: "pending" } });
+    for (const p of payments) {
+        const session = await stripe.checkout.sessions.retrieve(p.providerId);
+        if (session.status === "complete") return false;
+        if (session.status === "open") {
+            const closed = await stripe.checkout.sessions.expire(p.providerId).catch(() => null);
+            // it may have completed in the moment between: ask again
+            if (!closed && (await stripe.checkout.sessions.retrieve(p.providerId)).status === "complete") return false;
+        }
+    }
+    return true;
+}
+

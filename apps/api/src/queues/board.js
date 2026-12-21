@@ -12,7 +12,7 @@ export function queueBoard() {
     if (!connection) return null;
     const serverAdapter = new ExpressAdapter().setBasePath(BOARD_PATH);
     createBullBoard({
-        queues: ["email", "images"].map(name => new BullMQAdapter(queue(name))),
+        queues: ["email", "images", "maintenance"].map(name => new BullMQAdapter(queue(name))),
         serverAdapter
     });
     return serverAdapter.getRouter();

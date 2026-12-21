@@ -102,6 +102,13 @@ describe.skipIf(!process.env.REDIS_JOBS_URL)("the email queue", () => {
         const page = await (await loginAs("admin@cornerstore.example")).get("/api/v1/admin/queues").expect(200);
         expect(page.text).toContain("<html");
         const api = await (await loginAs("admin@cornerstore.example")).get("/api/v1/admin/queues/api/queues").expect(200);
-        expect(api.body.queues.map(q => q.name).sort()).toEqual(["email", "images"]);
+        expect(api.body.queues.map(q => q.name).sort()).toEqual(["email", "images", "maintenance"]);
+    });
+
+    it("three workers starting means three schedules, not nine", async () => {
+        const { startSchedules } = await import("../src/queues/schedules.js");
+        await queue("maintenance").obliterate({ force: true });
+        await Promise.all([startSchedules(), startSchedules(), startSchedules()]);
+        expect(await queue("maintenance").getJobSchedulersCount()).toBe(3);
     });
 });

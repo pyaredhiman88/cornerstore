@@ -1,0 +1,15 @@
+import { queue } from "./queue.js";
+
+// The store's alarm clocks, kept in Redis: one clock for the whole store, however many API copies and workers run.
+// upsert: starting a worker again, or ten workers, changes nothing; there's still one schedule of each.
+export const SCHEDULES = [
+    ["cancel unpaid orders", { every: 5 * 60 * 1000 }],
+    ["roll up events", { pattern: "15 * * * *" }],      // a quarter past every hour
+    ["run deletions", { pattern: "45 * * * *" }]
+];
+
+export async function startSchedules() {
+    for (const [name, repeat] of SCHEDULES) {
+        await queue("maintenance").upsertJobScheduler(name.replaceAll(" ", "-"), repeat, { name });
+    }
+}

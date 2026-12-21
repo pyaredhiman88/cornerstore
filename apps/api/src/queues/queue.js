@@ -7,7 +7,9 @@ import { logger } from "../logger.js";
 export const retries = {
     // 5 + 10 + 20 + ... + 320 seconds: about ten and a half minutes of trying. A confirmation is still worth sending then
     email: { attempts: 8, backoff: { type: "exponential", delay: 5000, jitter: 0.5 } },
-    images: { attempts: 3, backoff: { type: "exponential", delay: 10000, jitter: 0.5 } }
+    images: { attempts: 3, backoff: { type: "exponential", delay: 10000, jitter: 0.5 } },
+    // a chore that fails isn't retried: its next run comes round anyway
+    maintenance: { attempts: 1 }
 };
 
 // One Queue object per name, made the first time it's needed

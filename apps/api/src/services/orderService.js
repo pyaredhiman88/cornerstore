@@ -8,6 +8,7 @@ import { publish } from "../lib/events.js";
 import { announceStock } from "../lib/stockEvents.js";
 import { toCsv } from "../lib/csv.js";
 import { taxFor } from "./checkoutService.js";
+import { closeCheckout } from "./paymentService.js";
 
 // Demo orders for the seed only (Section 12): no cart, no checks. Customers order through placeOrder.
 export async function seedOrder(userId, items) {
@@ -193,7 +194,8 @@ export function toPublicOrder(o) {
 }
 
 // Cancel an unpaid order: the status, the event and every item's stock, together, and only once
-export async function cancelOrder(userId, id) {
+// byUserId: who did it, for the history. The customer, or null when the store's own clean-up did
+export async function cancelOrder(userId, id, byUserId = userId) {
     const result = await prisma.$transaction(async (tx) => {
         const order = await tx.order.findFirst({ where: { id, userId }, include: { items: true } });
         if (!order) throw new HttpError("No such order", 404, "ORDER_NOT_FOUND");
@@ -201,11 +203,11 @@ export async function cancelOrder(userId, id) {
             throw new HttpError(`This order is ${order.status}, so it can't be cancelled`, 409, "NOT_CANCELLABLE");
         }
         // guarded: changeOrderStatus updates only while the status is still pending, so a second cancel changes nothing
-        await changeOrderStatus(tx, order, "cancelled", userId);
+        await changeOrderStatus(tx, order, "cancelled", byUserId);
         for (const i of order.items) {
             await tx.product.update({ where: { id: i.productId }, data: { stock: { increment: i.quantity } } });
             await tx.stockMovement.create({
-                data: { productId: i.productId, change: i.quantity, reason: "cancelled", orderId: order.id, byUserId: userId }
+                data: { productId: i.productId, change: i.quantity, reason: "cancelled", orderId: order.id, byUserId }
             });
         }
         return { id: order.id, status: "cancelled", productIds: order.items.map(i => i.productId) };
@@ -214,3 +216,25 @@ export async function cancelOrder(userId, id) {
     await announceStock(result.productIds);
     return { id: result.id, status: result.status };
 }
+
+// The clean-up: an order still unpaid after 30 minutes gives its stock back, so other customers can buy it.
+// A hundred at a time, oldest first: a long backlog is worked through over several runs, never in one huge transaction.
+export async function cancelUnpaidOrders({ minutes = 30, batch = 100 } = {}) {
+    const cutoff = new Date(Date.now() - minutes * 60 * 1000);
+    const orders = await prisma.order.findMany({
+        where: { status: "pending", createdAt: { lt: cutoff } }, select: { id: true, userId: true }, orderBy: { id: "asc" }, take: batch
+    });
+    let cancelled = 0, paying = 0;
+    for (const order of orders) {
+        if (!(await closeCheckout(order.id))) { paying++; continue; }
+        try {
+            await cancelOrder(order.userId, order.id, null);
+            cancelled++;
+        } catch (err) {
+            // the customer cancelled it, or paid, a moment ago: nothing left to do
+            if (err.code !== "NOT_CANCELLABLE" && err.code !== "BAD_STATUS_CHANGE") throw err;
+        }
+    }
+    return { checked: orders.length, cancelled, paying };
+}
+
