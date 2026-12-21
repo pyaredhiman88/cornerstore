@@ -221,9 +221,13 @@ model Payment {
 
 // Every webhook event we've handled, by Stripe's own id: a repeat is skipped
 model WebhookEvent {
-  id         String   @id
-  type       String
-  receivedAt DateTime @default(now()) @map("received_at") @db.Timestamptz(6)
+  id          String    @id
+  type        String
+  receivedAt  DateTime  @default(now()) @map("received_at") @db.Timestamptz(6)
+  // the event as Stripe sent it, kept so a job can do the work later
+  payload     Json?
+  // empty until the work is done: a row still empty after a few minutes is work that was lost, and gets queued again
+  processedAt DateTime? @map("processed_at") @db.Timestamptz(6)
 
   @@map("webhook_events")
 }

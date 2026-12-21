@@ -36,6 +36,8 @@ export async function recordEvent(req, { kind, page, productId, referrer }) {
 
 // From the server itself: the sale, when Stripe has said the money arrived
 export async function recordSale(orderId) {
+    // once per order, however often the job runs
+    if (await prisma.event.findFirst({ where: { kind: "order_placed", page: `/orders/${orderId}`, device: "server" } })) return;
     await prisma.event
         .create({ data: { kind: "order_placed", page: `/orders/${orderId}`, device: "server" } })
         .catch(err => logger.warn({ err }, "event"));

@@ -5,7 +5,9 @@ import { queue } from "./queue.js";
 export const SCHEDULES = [
     ["cancel unpaid orders", { every: 5 * 60 * 1000 }],
     ["roll up events", { pattern: "15 * * * *" }],      // a quarter past every hour
-    ["run deletions", { pattern: "45 * * * *" }]
+    ["run deletions", { pattern: "45 * * * *" }],
+    // Stripe events stored but never finished
+    ["requeue stuck events", { every: 5 * 60 * 1000 }]
 ];
 
 export async function startSchedules() {

@@ -2,7 +2,7 @@ import express from "express";
 import { config } from "../config.js";
 import { stripe } from "../lib/stripe.js";
 import { securityEvent } from "../lib/securityEvent.js";
-import { handleStripeEvent } from "../services/webhookService.js";
+import { receiveStripeEvent } from "../services/webhookService.js";
 
 export const webhookRouter = express.Router();
 
@@ -15,6 +15,7 @@ webhookRouter.post("/stripe", express.raw({ type: "application/json" }), async (
         securityEvent(req, "webhook.bad_signature", { reason: err.message });
         return res.status(400).json({ error: { code: "BAD_SIGNATURE", message: "Webhook signature is not valid" } });
     }
-    await handleStripeEvent(event);
+    // stored and queued: that's all Stripe needs to hear about
+    await receiveStripeEvent(event);
     res.json({ received: true });
 });

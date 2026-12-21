@@ -21,7 +21,8 @@ const settings = {
     // shared by every worker copy: more workers send no faster than this
     email: { concurrency: 5, limiter: { max: 10, duration: 1000 } },
     images: { concurrency: 2 },
-    maintenance: { concurrency: 1 }
+    maintenance: { concurrency: 1 },
+    payments: { concurrency: 5 }
 };
 const measure = measureQueues(Object.keys(settings));
 
