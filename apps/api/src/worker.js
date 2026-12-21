@@ -2,8 +2,11 @@ import { Worker } from "bullmq";
 import { connection } from "./queues/connection.js";
 import { handlerFor } from "./jobs/index.js";
 import { startSchedules } from "./queues/schedules.js";
+import { measureQueues } from "./queues/metrics.js";
+import { startMetrics } from "./metrics.js";
 import { pool } from "./db.js";
 import { logger } from "./logger.js";
+import { config } from "./config.js";
 
 // The back room: the same code as the API, started with a different command. It takes jobs off the queues and does them.
 if (!connection) {
@@ -13,15 +16,30 @@ if (!connection) {
 
 // how many jobs of each queue one worker does at the same time
 // email mostly waits on the network: several at once. Resizing keeps a processor busy: two at most
-const settings = { email: { concurrency: 5 }, images: { concurrency: 2 }, maintenance: { concurrency: 1 } };
+const settings = {
+    // the email service takes at most so many a second (read your provider's limit). The limit is for the whole queue,
+    // shared by every worker copy: more workers send no faster than this
+    email: { concurrency: 5, limiter: { max: 10, duration: 1000 } },
+    images: { concurrency: 2 },
+    maintenance: { concurrency: 1 }
+};
+const measure = measureQueues(Object.keys(settings));
 
 const workers = Object.entries(settings).map(([name, opts]) => {
     const worker = new Worker(name, job => handlerFor(name, job.name)(job), { connection, ...opts });
-    worker.on("completed", (job, result) => logger.info({ queue: name, job: job.name, id: job.id, data: job.data, result }, "job done"));
-    worker.on("failed", (job, err) => logger.warn({ queue: name, job: job?.name, id: job?.id, attempt: job?.attemptsMade, message: err.message }, "job failed"));
+    worker.on("completed", (job, result) => {
+        measure(name, job, "done");
+        logger.info({ queue: name, job: job.name, id: job.id, data: job.data, result }, "job done");
+    });
+    worker.on("failed", (job, err) => {
+        measure(name, job, "failed");
+        logger.warn({ queue: name, job: job?.name, id: job?.id, attempt: job?.attemptsMade, message: err.message }, "job failed");
+    });
     return worker;
 });
 await startSchedules();
+// its own metrics page, like every API copy: Prometheus visits each worker too
+startMetrics(config.WORKER_METRICS_PORT);
 logger.info({ queues: Object.keys(settings) }, "worker ready");
 
 // A deploy asks us to stop: finish the jobs we're holding, take no new ones, then leave

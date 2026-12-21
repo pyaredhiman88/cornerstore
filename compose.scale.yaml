@@ -33,6 +33,9 @@ services:
       # jobs wait in the Redis that never forgets; Mailpit stands in for the email service
       REDIS_JOBS_URL: redis://redis-state:6379
       SMTP_URL: smtp://mailpit:1025
+    # photos and private files on one shared disk: every API copy and every worker sees the same files
+    # (on the server this is the S3 storage; a folder inside one container is seen by that container only)
+    volumes: [scale-uploads:/app/uploads, scale-private:/app/private-files]
     cpus: 1
     mem_limit: 512m
     depends_on:
@@ -43,7 +46,9 @@ services:
   # the back room: the same image as the API, started with a different command. More of them: up -d --scale worker=3
   worker:
     build: { context: ./apps, dockerfile: api/Dockerfile }
-    command: ["node", "src/worker.js"]
+    # migrations first, like the API: a worker that starts first would run jobs against yesterday's tables.
+    # Two copies migrating at once is safe: Prisma takes a lock in the database, and the second finds nothing to do
+    command: ["sh", "-c", "npx prisma migrate deploy --config prisma7.config.ts && exec node src/worker.js"]
     env_file: load/practice.env
     environment:
       DATABASE_URL: postgresql://cornerstore:practice@db:5432/cornerstore
@@ -51,6 +56,7 @@ services:
       REDIS_STATE_URL: redis://redis-state:6379
       REDIS_JOBS_URL: redis://redis-state:6379
       SMTP_URL: smtp://mailpit:1025
+    volumes: [scale-uploads:/app/uploads, scale-private:/app/private-files]
     cpus: 1
     mem_limit: 512m
     depends_on:
@@ -130,5 +136,7 @@ services:
       - ./ops/grafana/dashboards:/var/lib/grafana/dashboards:ro
 
 volumes:
+  scale-uploads:
+  scale-private:
   scale-db:
   scale-state:

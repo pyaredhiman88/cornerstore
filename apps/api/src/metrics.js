@@ -35,9 +35,9 @@ export function measureRequests(req, res, next) {
 }
 
 // A port of its own, inside the private network only: this page tells a stranger our routes and our traffic
-export function startMetrics() {
+export function startMetrics(port = config.METRICS_PORT) {
     http.createServer(async (req, res) => {
         res.setHeader("Content-Type", client.register.contentType);
         res.end(await client.register.metrics());
-    }).listen(config.METRICS_PORT, () => logger.info(`Metrics on port ${config.METRICS_PORT}`));
+    }).listen(port, () => logger.info(`Metrics on port ${port}`));
 }

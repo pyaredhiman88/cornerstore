@@ -4,6 +4,8 @@ const envSchema = z.object({
     PORT: z.coerce.number().int().positive().default(3000),
     // the metrics page, for Prometheus: never published to the internet
     METRICS_PORT: z.coerce.number().int().positive().default(9464),
+    // the worker's own page: on one laptop the API and a worker run side by side, and two programs can't share a port
+    WORKER_METRICS_PORT: z.coerce.number().int().positive().default(9465),
     // how many proxies stand in front of us (Caddy in production: 1). Their X-Forwarded-For is believed, nobody else's.
     TRUST_PROXY: z.coerce.number().int().min(0).max(3).default(0),
     CORS_ORIGIN: z.url(),
