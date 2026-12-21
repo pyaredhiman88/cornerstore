@@ -5,6 +5,7 @@ import { config } from "../config.js";
 import { logger } from "../logger.js";
 import { HttpError } from "../lib/HttpError.js";
 import { sendResetLink } from "./emailService.js";
+import { enqueueResetLink } from "../queues/email.js";
 
 const THIRTY_MINUTES = 30 * 60 * 1000;
 const hash = token => crypto.createHash("sha256").update(token).digest("hex");
@@ -14,6 +15,14 @@ const expired = () => new HttpError("This link has expired. Please ask for a new
 export async function requestReset(email) {
     const user = await prisma.user.findUnique({ where: { email } });
     if (!user) return;
+    // only the id goes on the queue: the link holds a secret, so the worker makes it, at the moment it sends
+    await enqueueResetLink(user.id);
+}
+
+// The job: a fresh link, and the email that carries it
+export async function sendResetFor(userId) {
+    const user = await prisma.user.findUnique({ where: { id: userId } });
+    if (!user || user.deletedAt) return;
     await prisma.passwordReset.deleteMany({ where: { userId: user.id } });
     const token = crypto.randomBytes(32).toString("base64url");
     await prisma.passwordReset.create({ data: { userId: user.id, tokenHash: hash(token), expiresAt: new Date(Date.now() + THIRTY_MINUTES) } });

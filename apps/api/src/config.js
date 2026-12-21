@@ -15,6 +15,8 @@ const envSchema = z.object({
     REDIS_CACHE_URL: z.url().optional(),
     // what every copy of the API has to agree on: signed-out tokens, attempts, one-time codes. Left out: this copy remembers alone
     REDIS_STATE_URL: z.url().optional(),
+    // where background jobs wait: a Redis that never throws anything away. Left out: each job runs at once, inside the request
+    REDIS_JOBS_URL: z.url().optional(),
     JWT_SECRET: z.string().min(32, "JWT_SECRET must be at least 32 characters"),
     // a secret key (sk_) or a restricted key (rk_), test or live
     STRIPE_SECRET_KEY: z.string().regex(/^(sk|rk)_(test|live)_/, "STRIPE_SECRET_KEY must be an sk_ or rk_ key, test_ or live_"),

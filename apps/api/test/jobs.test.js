@@ -1,0 +1,54 @@
+import { beforeEach, afterAll, describe, expect, it } from "vitest";
+import request from "supertest";
+import Stripe from "stripe";
+
+// These tests use a real queue: the test Redis, the same one the cache tests use. Set before the app loads its settings.
+process.env.REDIS_JOBS_URL ??= process.env.REDIS_CACHE_URL;
+const { app } = await import("../src/app.js");
+const { prisma } = await import("../src/db.js");
+const { queue, closeQueues } = await import("../src/queues/queue.js");
+const { handlerFor } = await import("../src/jobs/index.js");
+const { resetDatabase } = await import("./helpers.js");
+
+const paid = JSON.stringify({
+    id: "evt_jobs_1", type: "checkout.session.completed",
+    data: { object: { id: "cs_test_maya_order_1", metadata: { orderId: "1" }, payment_status: "paid", amount_total: 5000, currency: "usd" } }
+});
+const sendPaid = () => request(app).post("/api/v1/webhooks/stripe").set("Content-Type", "application/json")
+    .set("Stripe-Signature", Stripe.webhooks.generateTestHeaderString({ payload: paid, secret: process.env.STRIPE_WEBHOOK_SECRET }))
+    .send(paid);
+
+describe.skipIf(!process.env.REDIS_JOBS_URL)("the email queue", () => {
+    beforeEach(async () => {
+        await resetDatabase();
+        await queue("email").obliterate({ force: true });
+    });
+    afterAll(closeQueues);
+
+    it("the webhook adds a job with the order's id, and sends nothing itself", async () => {
+        await sendPaid().expect(200);
+        const [job] = await queue("email").getJobs(["waiting"]);
+        expect(job.name).toBe("order confirmation");
+        expect(job.data).toEqual({ orderId: 1 });
+        expect(await prisma.email.count({ where: { orderId: 1 } })).toBe(0);
+    });
+
+    it("the job sends one confirmation, to the order's customer", async () => {
+        await handlerFor("email", "order confirmation")({ data: { orderId: 1 } });
+        const emails = await prisma.email.findMany({ where: { orderId: 1 } });
+        expect(emails).toHaveLength(1);
+        expect(emails[0]).toMatchObject({ kind: "order_confirmation", to: "maya@example.com" });
+    });
+
+    it("an order that doesn't exist fails loudly", async () => {
+        await expect(handlerFor("email", "order confirmation")({ data: { orderId: 99999 } })).rejects.toThrow("Order 99999 not found");
+    });
+
+    it("a reset request puts only the customer's id on the queue: the link is made when the email goes", async () => {
+        await request(app).post("/api/v1/auth/forgot-password").send({ email: "maya@example.com" }).expect(200);
+        const [job] = await queue("email").getJobs(["waiting"]);
+        expect(job.name).toBe("reset link");
+        expect(Object.keys(job.data)).toEqual(["userId"]);
+        expect(await prisma.passwordReset.count()).toBe(0);
+    });
+});

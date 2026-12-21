@@ -2,7 +2,7 @@ import { prisma } from "../db.js";
 import { HttpError } from "../lib/HttpError.js";
 import { audit } from "../lib/audit.js";
 import { formatPrice } from "../lib/money.js";
-import { sendOrderConfirmation } from "./emailService.js";
+import { enqueueOrderConfirmation } from "../queues/email.js";
 import { requestReset } from "./resetService.js";
 
 // Forgiving: an email or part of one, a name, or an order number ("12", "#12", "order 12")
@@ -89,7 +89,7 @@ export async function resendConfirmation(userId, orderId, byUserId) {
     if (!order) throw new HttpError("No such order for this customer", 404, "ORDER_NOT_FOUND");
     if (!["paid", "shipped", "delivered"].includes(order.status))
         throw new HttpError("Only a paid order has a confirmation", 409, "NOT_PAID");
-    await sendOrderConfirmation(orderId);
+    await enqueueOrderConfirmation(orderId);
     await audit(prisma, byUserId, "support.confirmation_resent", "user", userId, null, { orderId });
     return getCustomer(userId);
 }

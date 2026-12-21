@@ -7,7 +7,7 @@ import { logger } from "../logger.js";
 // that keeps everything and sends nothing on. Without SMTP_URL, nothing is sent, and the emails table says so.
 const transport = config.SMTP_URL ? nodemailer.createTransport(config.SMTP_URL) : null;
 
-// One email, written down whatever happens. Sending must never break the thing that triggered it (a payment, a refund).
+// One email, written down whatever happens. It runs in the worker now, so a failed send throws: the queue tries again later.
 export async function sendEmail({ to, subject, text, kind, userId = null, orderId = null }) {
     let status = "not_configured",
         messageId = null;
@@ -23,8 +23,9 @@ export async function sendEmail({ to, subject, text, kind, userId = null, orderI
             status = "sent";
             messageId = info.messageId;
         } catch (err) {
-            status = "failed";
             logger.warn({ kind, orderId, message: err.message }, "email not sent");
+            await prisma.email.create({ data: { userId, orderId, to, kind, subject, status: "failed" } });
+            throw err;
         }
     }
     await prisma.email.create({ data: { userId, orderId, to, kind, subject, status, messageId } });
