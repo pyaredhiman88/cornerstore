@@ -95,4 +95,13 @@ describe.skipIf(!process.env.REDIS_JOBS_URL)("the email queue", () => {
         await enqueueOrderConfirmation(1);
         expect(await queue("email").count()).toBe(1);
     });
+
+    it("the queue dashboard is for admins only", async () => {
+        await request(app).get("/api/v1/admin/queues").expect(401);
+        await (await loginAs("maya@example.com")).get("/api/v1/admin/queues").expect(403);
+        const page = await (await loginAs("admin@cornerstore.example")).get("/api/v1/admin/queues").expect(200);
+        expect(page.text).toContain("<html");
+        const api = await (await loginAs("admin@cornerstore.example")).get("/api/v1/admin/queues/api/queues").expect(200);
+        expect(api.body.queues.map(q => q.name).sort()).toEqual(["email", "images"]);
+    });
 });

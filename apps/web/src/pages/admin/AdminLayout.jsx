@@ -2,6 +2,7 @@ import { NavLink, Link, Outlet } from "react-router";
 import { useAuthStore } from "../../stores/authStore";
 import useAdminSocket from "../../hooks/useAdminSocket";
 import LiveIndicator from "../../components/ui/LiveIndicator";
+import { apiUrl } from "../../lib/api";
 
 const LINKS = [
     ["/admin", "Dashboard"],
@@ -25,6 +26,8 @@ function AdminLayout() {
                         {label}
                     </NavLink>
                 ))}
+                {/* the queue dashboard is a page of its own, served by the API: a plain link, opened in a new tab */}
+                <a href={apiUrl("/admin/queues")} target="_blank" rel="noreferrer" className="rounded px-3 py-2">Background jobs</a>
                 <p className="mt-auto text-sm">{user.name}</p>
                 <Link to="/" className="text-sm underline">Back to the shop</Link>
             </nav>

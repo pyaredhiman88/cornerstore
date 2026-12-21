@@ -25,6 +25,7 @@ import { consentRouter } from "./routes/consentRoutes.js";
 import { eventRouter } from "./routes/eventRoutes.js";
 import { webhookRouter } from "./routes/webhookRoutes.js";
 import { read } from "./lib/storage.js";
+import { queueBoard } from "./queues/board.js";
 import { requireUser } from "./middleware/requireUser.js";
 import { requireRole } from "./middleware/requireRole.js";
 import { apiReference } from "@scalar/express-api-reference";
@@ -80,6 +81,9 @@ v1.use("/checkout", checkoutRouter);
 v1.use("/vitals", vitalRouter);
 v1.use("/consents", consentRouter);
 v1.use("/events", eventRouter);
+// the queue dashboard: only with a queue, and only for admins
+const board = queueBoard();
+if (board) v1.use("/admin/queues", requireUser, requireRole("admin"), board);
 v1.use("/admin", requireUser, requireRole("admin"), adminRouter);
 // a ticket for the live line, for clients that have no cookie (the phone app)
 v1.post("/realtime/ticket", requireUser, async (req, res) => res.json({ ticket: await createTicket(req.user.id) }));

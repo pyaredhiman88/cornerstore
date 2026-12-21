@@ -21,7 +21,8 @@ new client.Gauge({ name: "db_pool_waiting", help: "Requests waiting for a connec
 
 // The route's pattern (/api/v1/products/:id), never the real address: one line per route, not one per product
 function routeOf(req) {
-    if (!req.route) return "unmatched";
+    // a route can have several paths (Bull Board's do), or a pattern that isn't text: one name for all of them
+    if (!req.route || typeof req.route.path !== "string") return req.route ? req.baseUrl + "/*" : "unmatched";
     const pattern = req.route.path.split("/").filter(Boolean);
     const address = req.originalUrl.split("?")[0].split("/").filter(Boolean);
     return "/" + [...address.slice(0, address.length - pattern.length), ...pattern].join("/");
