@@ -67,6 +67,14 @@ npm run db:seed        # sample products, customers and an admin
 npm run dev
 ```
 
+Time zones: the store asks PostgreSQL for UTC on every connection (`src/db.js`), so dates are right whatever zone your database
+uses. A copy of the store from before Section 25 doesn't, and on a database set to your computer's zone (Postgres.app does that)
+every date Prisma reads is off by your zone's offset. One line fixes it for good, in psql:
+
+```sql
+ALTER DATABASE cornerstore SET timezone TO 'UTC';   -- use your database's name; reconnect afterwards
+```
+
 **Web app** (port 5173). Set `VITE_API_URL=http://localhost:3000` first.
 
 ```sh
