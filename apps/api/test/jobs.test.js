@@ -31,7 +31,7 @@ describe.skipIf(!process.env.REDIS_JOBS_URL)("the email queue", () => {
         await sendPaid().expect(200);
         const [job] = await queue("email").getJobs(["waiting"]);
         expect(job.name).toBe("order confirmation");
-        expect(job.data).toEqual({ orderId: 1 });
+        expect(job.data).toEqual({ orderId: 1, resend: false });
         expect(await prisma.email.count({ where: { orderId: 1 } })).toBe(0);
     });
 
@@ -80,5 +80,19 @@ describe.skipIf(!process.env.REDIS_JOBS_URL)("the email queue", () => {
         expect(image.status).toBe("ready");
         expect((await prisma.product.findUnique({ where: { id: 1 } })).image).toBe(image.path);
         expect((await admin.get("/api/v1/admin/products/1")).body.imageStatus).toBe("ready");
+    });
+
+    it("a job run twice sends one email: do it twice, check it happened once", async () => {
+        const job = { data: { orderId: 1, resend: false } };
+        await handlerFor("email", "order confirmation")(job);
+        await handlerFor("email", "order confirmation")(job);
+        expect(await prisma.email.count({ where: { orderId: 1, kind: "order_confirmation" } })).toBe(1);
+    });
+
+    it("the same job added twice is one job", async () => {
+        await sendPaid().expect(200);
+        const { enqueueOrderConfirmation } = await import("../src/queues/email.js");
+        await enqueueOrderConfirmation(1);
+        expect(await queue("email").count()).toBe(1);
     });
 });

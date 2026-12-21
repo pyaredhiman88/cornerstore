@@ -89,7 +89,7 @@ export async function resendConfirmation(userId, orderId, byUserId) {
     if (!order) throw new HttpError("No such order for this customer", 404, "ORDER_NOT_FOUND");
     if (!["paid", "shipped", "delivered"].includes(order.status))
         throw new HttpError("Only a paid order has a confirmation", 409, "NOT_PAID");
-    await enqueueOrderConfirmation(orderId);
+    await enqueueOrderConfirmation(orderId, { resend: true });
     await audit(prisma, byUserId, "support.confirmation_resent", "user", userId, null, { orderId });
     return getCustomer(userId);
 }

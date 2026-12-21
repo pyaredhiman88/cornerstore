@@ -9,6 +9,10 @@ export async function orderConfirmation(job) {
     const order = await prisma.order.findUnique({ where: { id: job.data.orderId } });
     // the job's own data is wrong: trying again can't help, so don't
     if (!order) throw new UnrecoverableError(`Order ${job.data.orderId} not found, when sending its confirmation`);
+    // done already? A job can run twice (a retry, a worker that died before saying "done"): the second run does nothing.
+    // Send, then write it down: if we crash in between, the customer may get two. None would be worse.
+    const sent = await prisma.email.findFirst({ where: { orderId: order.id, kind: "order_confirmation", status: { in: ["sent", "not_configured"] } } });
+    if (sent && !job.data.resend) return;
     await permanentIfRefused(() => sendOrderConfirmation(order.id));
 }
 

@@ -558,3 +558,17 @@ model SupportNote {
   @@index([userId])
   @@map("support_notes")
 }
+
+// A request a client may send twice (a lost answer, a double tap): the first answer, kept, so a repeat gets it again
+model IdempotencyKey {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @map("user_id")
+  key       String
+  // empty while the first request is still running
+  status    Int?
+  body      Json?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([userId, key])
+  @@map("idempotency_keys")
+}
