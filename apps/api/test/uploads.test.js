@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import sharp from "sharp";
 import { UPLOADS } from "../src/services/imageService.js";
@@ -25,7 +25,7 @@ describe("uploads", () => {
     it("never uses the client's file name", async () => {
         const res = await send("mug-photo.jpg", { filename: "../../app.js" });
         expect(res.status).toBe(201);
-        expect(res.body.image).toMatch(/^\/uploads\/[0-9a-f-]{36}\.webp$/);
+        expect(res.body.image).toMatch(/^\/uploads\/[0-9a-f-]{36}-1200\.webp$/);
     });
 
     it("refuses an SVG", async () => {
@@ -45,5 +45,16 @@ describe("uploads", () => {
         const stored = await sharp(path.join(UPLOADS, path.basename(res.body.image))).metadata();
         expect(stored.format).toBe("webp");
         expect(stored.exif).toBeUndefined();
+    });
+
+    it("makes three sizes, and never serves the file as it arrived", async () => {
+        const res = await send("phone-photo.jpg");
+        const base = path.basename(res.body.image, "-1200.webp");
+        for (const width of [400, 800, 1200]) {
+            const size = await sharp(path.join(UPLOADS, `${base}-${width}.webp`)).metadata();
+            expect(Math.max(size.width, size.height)).toBeLessThanOrEqual(width);
+        }
+        expect((await readdir(UPLOADS)).filter(f => f.startsWith(base))).toHaveLength(3);
+        await admin.get(`/uploads/${base}`).expect(404);
     });
 });

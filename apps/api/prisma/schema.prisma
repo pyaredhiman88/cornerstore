@@ -308,6 +308,9 @@ model ProductImage {
   byUserId   Int       @map("by_user_id")
   createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   replacedAt DateTime? @map("replaced_at") @db.Timestamptz(6)
+  // processing: the sizes are being made in the background. ready: all three exist. failed: they never will
+  status     String    @default("ready")
+  alt        String    @default("")
 
   @@index([productId])
   @@map("product_images")

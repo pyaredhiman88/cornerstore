@@ -8,7 +8,8 @@ const { app } = await import("../src/app.js");
 const { prisma } = await import("../src/db.js");
 const { queue, closeQueues } = await import("../src/queues/queue.js");
 const { handlerFor } = await import("../src/jobs/index.js");
-const { resetDatabase } = await import("./helpers.js");
+const { resetDatabase, loginAs } = await import("./helpers.js");
+const { readFile } = await import("node:fs/promises");
 
 const paid = JSON.stringify({
     id: "evt_jobs_1", type: "checkout.session.completed",
@@ -50,5 +51,24 @@ describe.skipIf(!process.env.REDIS_JOBS_URL)("the email queue", () => {
         expect(job.name).toBe("reset link");
         expect(Object.keys(job.data)).toEqual(["userId"]);
         expect(await prisma.passwordReset.count()).toBe(0);
+    });
+
+    it("a photo upload answers 'processing', and the product keeps its old picture until the job is done", async () => {
+        await queue("images").obliterate({ force: true });
+        const admin = await loginAs("admin@cornerstore.example");
+        const before = (await prisma.product.findUnique({ where: { id: 1 } })).image;
+        const res = await admin.post("/api/v1/admin/products/1/image")
+            .attach("image", await readFile(new URL("../../../practice/uploads/phone-photo.jpg", import.meta.url)), "phone-photo.jpg").expect(201);
+        expect(res.body.status).toBe("processing");
+        expect((await prisma.product.findUnique({ where: { id: 1 } })).image).toBe(before);
+        const [job] = await queue("images").getJobs(["waiting"]);
+        expect(job.data).toEqual({ imageId: res.body.imageId });
+        await handlerFor("images", "resize")(job);
+        // twice: the same three files again, and nothing else changes
+        await handlerFor("images", "resize")(job);
+        const image = await prisma.productImage.findUnique({ where: { id: res.body.imageId } });
+        expect(image.status).toBe("ready");
+        expect((await prisma.product.findUnique({ where: { id: 1 } })).image).toBe(image.path);
+        expect((await admin.get("/api/v1/admin/products/1")).body.imageStatus).toBe("ready");
     });
 });

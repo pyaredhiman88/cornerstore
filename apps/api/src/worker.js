@@ -11,7 +11,8 @@ if (!connection) {
 }
 
 // how many jobs of each queue one worker does at the same time
-const settings = { email: { concurrency: 5 } };
+// email mostly waits on the network: several at once. Resizing keeps a processor busy: two at most
+const settings = { email: { concurrency: 5 }, images: { concurrency: 2 } };
 
 const workers = Object.entries(settings).map(([name, opts]) => {
     const worker = new Worker(name, job => handlerFor(name, job.name)(job), { connection, ...opts });

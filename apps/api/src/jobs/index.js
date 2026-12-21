@@ -1,4 +1,5 @@
 import * as email from "./email.js";
+import * as images from "./images.js";
 
 // Which function does which job: queue name, then job name
 export const handlers = {
@@ -6,6 +7,9 @@ export const handlers = {
         "order confirmation": email.orderConfirmation,
         "refund notice": email.refundNotice,
         "reset link": email.resetLink
+    },
+    images: {
+        resize: images.resize
     }
 };
 
