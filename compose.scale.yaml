@@ -60,6 +60,8 @@ services:
   # a pretend email service: it takes every email, sends none on, and shows them in an inbox at http://localhost:8025
   mailpit:
     image: axllent/mailpit:v1.35.1
+    # chaos: on request, it answers like a real email service having a bad day (a 451 "try later", a 550 "refused")
+    command: ["--enable-chaos"]
     ports: ["127.0.0.1:8025:8025", "127.0.0.1:1025:1025"]
 
   # the cache: at most 100 MB, and when that's full, the copies nobody has asked for lately go first

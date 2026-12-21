@@ -1,6 +1,7 @@
 import { beforeEach, afterAll, describe, expect, it } from "vitest";
 import request from "supertest";
 import Stripe from "stripe";
+import { UnrecoverableError } from "bullmq";
 
 // These tests use a real queue: the test Redis, the same one the cache tests use. Set before the app loads its settings.
 process.env.REDIS_JOBS_URL ??= process.env.REDIS_CACHE_URL;
@@ -41,8 +42,17 @@ describe.skipIf(!process.env.REDIS_JOBS_URL)("the email queue", () => {
         expect(emails[0]).toMatchObject({ kind: "order_confirmation", to: "maya@example.com" });
     });
 
-    it("an order that doesn't exist fails loudly", async () => {
-        await expect(handlerFor("email", "order confirmation")({ data: { orderId: 99999 } })).rejects.toThrow("Order 99999 not found");
+    it("an order that doesn't exist fails loudly, and for good: no retries", async () => {
+        const failing = handlerFor("email", "order confirmation")({ data: { orderId: 99999 } });
+        await expect(failing).rejects.toThrow("Order 99999 not found");
+        await expect(failing).rejects.toBeInstanceOf(UnrecoverableError);
+    });
+
+    it("email jobs try eight times, waiting longer each time", async () => {
+        await sendPaid().expect(200);
+        const [job] = await queue("email").getJobs(["waiting"]);
+        expect(job.opts.attempts).toBe(8);
+        expect(job.opts.backoff).toMatchObject({ type: "exponential", delay: 5000 });
     });
 
     it("a reset request puts only the customer's id on the queue: the link is made when the email goes", async () => {
