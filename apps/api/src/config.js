@@ -28,6 +28,9 @@ const envSchema = z.object({
     STRIPE_SECRET_KEY: z.string().regex(/^(sk|rk)_(test|live)_/, "STRIPE_SECRET_KEY must be an sk_ or rk_ key, test_ or live_"),
     // said on purpose: which kind of money this server takes
     PAYMENTS_MODE: z.enum(["test", "live"]).default("test"),
+    // practice and load tests only: Stripe's own stand-in server (stripe-mock), so a crowd of pretend customers never
+    // calls the real Stripe. Never set in the real shop
+    STRIPE_API_URL: z.url().optional(),
     STRIPE_WEBHOOK_SECRET: z.string().startsWith("whsec_", "STRIPE_WEBHOOK_SECRET must start with whsec_"),
     GOOGLE_CLIENT_ID: z.string().endsWith(".apps.googleusercontent.com"),
     GOOGLE_CLIENT_SECRET: z.string().min(1),
@@ -77,5 +80,10 @@ if (keyMode !== config.PAYMENTS_MODE) {
 }
 if (keyMode === "live" && config.NODE_ENV !== "production") {
     console.error("A live Stripe key outside production. Refusing to start: real cards would be charged.");
+    process.exit(1);
+}
+// the stand-in takes any key and charges nothing: with a live key, the shop would think it's taking money and isn't
+if (config.STRIPE_API_URL && keyMode === "live") {
+    console.error("STRIPE_API_URL is set with a live Stripe key. Refusing to start: no real payment would be taken.");
     process.exit(1);
 }
