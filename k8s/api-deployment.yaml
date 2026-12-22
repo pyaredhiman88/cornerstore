@@ -1,0 +1,44 @@
+# The staffing sheet for the API: which image, how many copies, and how to tell they're well.
+# Kubernetes keeps reality equal to this file: a copy that dies is replaced, a new image rolls out a few at a time.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+spec:
+  replicas: 3
+  # which pods are mine: the ones wearing this label
+  selector:
+    matchLabels:
+      app: api
+  # what each pod looks like
+  template:
+    metadata:
+      labels:
+        app: api
+    spec:
+      containers:
+        - name: api
+          image: cornerstore-api:1
+          ports:
+            - containerPort: 3000
+          # settings: the ordinary ones, and the private ones
+          envFrom:
+            - configMapRef:
+                name: api-config
+            - secretRef:
+                name: api-secrets
+          # no requests until this passes: the API answers, and can reach its database
+          readinessProbe:
+            httpGet: { path: /api/healthz, port: 3000 }
+            periodSeconds: 5
+          # restart the container if this keeps failing: is the process working at all? Never the database
+          livenessProbe:
+            httpGet: { path: /api/livez, port: 3000 }
+            periodSeconds: 10
+            failureThreshold: 3
+            # migrations run before the server starts: give it time before the first check
+            initialDelaySeconds: 30
+          # requests: guaranteed, and what Kubernetes uses to find room. Limits: the most it may take
+          resources:
+            requests: { cpu: 250m, memory: 256Mi }
+            limits: { cpu: "1", memory: 512Mi }

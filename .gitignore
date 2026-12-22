@@ -11,3 +11,6 @@ node_modules/
 # saved sign-ins for the browser tests
 e2e/.auth/
 .claude/settings.local.json
+
+# Kubernetes secrets with real values: only the template (api-secrets.example.yaml) is committed
+k8s/api-secrets.yaml

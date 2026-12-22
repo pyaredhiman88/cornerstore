@@ -1,3 +1,4 @@
+import os from "node:os";
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
@@ -50,6 +51,9 @@ app.use(helmet({
 // limits are shared by the whole shop: ten wrong passwords from anyone, and nobody can sign in.
 app.set("trust proxy", config.TRUST_PROXY);
 app.use(requestId);
+// which copy answered: its machine's name (in Kubernetes, the pod's name). Handy when there are many
+const copy = os.hostname();
+app.use((req, res, next) => { res.set("X-Copy", copy); next(); });
 app.use(logRequests);
 app.use(measureRequests);
 app.use(cors({ origin: config.CORS_ORIGIN, credentials: true }));
@@ -92,7 +96,12 @@ app.use("/api/v1", v1);
 // which commit is running: after a deploy, the pipeline asks
 app.get("/api/version", (req, res) => res.json({ commit: process.env.GIT_SHA ?? "dev" }));
 
-// Is the API alive, and can it reach its database? For Docker's healthcheck, and for us.
+// Is this process working at all? Nothing else: no database, no Redis. Kubernetes restarts a copy that fails this
+// (the liveness probe), and a database's bad minute must never restart every copy at once.
+app.get("/api/livez", (req, res) => res.json({ ok: true }));
+
+// Is the API alive, and can it reach its database? For Docker's healthcheck, for Kubernetes' readiness probe (no
+// requests until it passes), and for us.
 app.get("/api/healthz", async (req, res) => {
     try {
         await prisma.$queryRaw`SELECT 1`;
