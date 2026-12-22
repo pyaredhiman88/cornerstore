@@ -20,6 +20,9 @@ FROM (SELECT i, (ARRAY['Canvas','Travel','Desk','Garden','Kitchen','Studio','Cla
 INSERT INTO users (email, name, password_hash, email_verified_at)
 SELECT 'customer' || i || '@shop.example', 'Customer ' || i, h, now()
 FROM generate_series(1, 50000) i, (SELECT crypt('sunshine1', gen_salt('bf', 12)) h) p;
+-- and one admin, for the dashboard in the load test (Section 26): admin@shop.example, the same password
+INSERT INTO users (email, name, password_hash, email_verified_at, role)
+SELECT 'admin@shop.example', 'Ada Admin', password_hash, now(), 'admin' FROM users WHERE email = 'customer1@shop.example';
 
 INSERT INTO orders (user_id, status, total_cents, created_at)
 SELECT 1 + (random() * 49999)::int, (ARRAY['paid','shipped','delivered','delivered','delivered','cancelled'])[1 + (random() * 5)::int],
