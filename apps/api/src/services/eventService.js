@@ -83,14 +83,32 @@ const DAY = 24 * 60 * 60 * 1000;
 const KEEP_DAYS = 90;
 const AHEAD_DAYS = 30;   // if this job stops, a month of warning before events have nowhere to go
 
-const daysAhead = new client.Gauge({ name: "event_partition_days_ahead", help: "How many days ahead the furthest events partition reaches" });
-const inDefault = new client.Gauge({ name: "events_in_default_partition", help: "Events that found no day partition: should be 0" });
-
 const dayName = d => `events_${d.toISOString().slice(0, 10).replaceAll("-", "_")}`;
 const dayOf = name => new Date(`${name.slice(7).replaceAll("_", "-")}T00:00:00Z`);
+const startOfToday = () => new Date(new Date().toISOString().slice(0, 10) + "T00:00:00Z");
+
+// How far ahead the day partitions reach, and how many events found none. Asked of the database itself
+export async function partitionHealth() {
+    const [{ furthest, stray }] = await prisma.$queryRaw`
+        SELECT (SELECT max(c.relname) FROM pg_inherits i JOIN pg_class c ON c.oid = i.inhrelid
+                WHERE i.inhparent = 'events'::regclass AND c.relname <> 'events_default') AS furthest,
+               (SELECT COUNT(*)::int FROM events_default) AS stray`;
+    return { ahead: furthest ? Math.round((dayOf(furthest) - startOfToday()) / DAY) : 0, stray };
+}
+
+// Read when Prometheus asks, by every process that reports metrics. They used to be set only by the roll-up, in the
+// worker: every API copy then reported 0 days ahead, and the alarm on the lowest value fired for nothing (26.13).
+new client.Gauge({
+    name: "event_partition_days_ahead", help: "How many days ahead the furthest events partition reaches",
+    async collect() { this.set((await partitionHealth().catch(() => ({ ahead: NaN }))).ahead); }
+});
+new client.Gauge({
+    name: "events_in_default_partition", help: "Events that found no day partition: should be 0",
+    async collect() { this.set((await partitionHealth().catch(() => ({ stray: NaN }))).stray); }
+});
 
 export async function rollUpEvents() {
-    const today = new Date(new Date().toISOString().slice(0, 10) + "T00:00:00Z");
+    const today = startOfToday();
     const cutoff = new Date(Date.now() - KEEP_DAYS * DAY);
     const days = (await prisma.$queryRaw`
         SELECT c.relname AS name FROM pg_inherits i JOIN pg_class c ON c.oid = i.inhrelid
@@ -126,11 +144,5 @@ export async function rollUpEvents() {
     }
 
     // 4. What the alarms watch
-    const [{ furthest, stray }] = await prisma.$queryRaw`
-        SELECT (SELECT max(c.relname) FROM pg_inherits i JOIN pg_class c ON c.oid = i.inhrelid
-                WHERE i.inhparent = 'events'::regclass AND c.relname <> 'events_default') AS furthest,
-               (SELECT COUNT(*)::int FROM events_default) AS stray`;
-    daysAhead.set(Math.round((dayOf(furthest) - today) / DAY));
-    inDefault.set(stray);
-    return { ahead: Math.round((dayOf(furthest) - today) / DAY), stray };
+    return partitionHealth();
 }

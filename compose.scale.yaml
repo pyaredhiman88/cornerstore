@@ -216,6 +216,13 @@ services:
       GF_AUTH_DISABLE_LOGIN_FORM: "true"
       GF_ANALYTICS_REPORTING_ENABLED: "false"
       GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      # alarms are sent as email: in practice, to Mailpit (http://localhost:8025)
+      GF_SMTP_ENABLED: "true"
+      GF_SMTP_HOST: mailpit:1025
+      GF_SMTP_FROM_ADDRESS: alerts@cornerstore.example
+      GF_SMTP_FROM_NAME: Cornerstore alerts
+      # the address in the emails' links: the one you open Grafana at
+      GF_SERVER_ROOT_URL: http://localhost:3003
     ports: ["127.0.0.1:3003:3000"]
     volumes:
       - ./ops/grafana/provisioning:/etc/grafana/provisioning:ro

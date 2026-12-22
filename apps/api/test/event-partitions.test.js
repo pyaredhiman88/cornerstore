@@ -49,3 +49,17 @@ describe("the events table, one partition per day", () => {
         expect((await rollUpEvents()).stray).toBe(1);
     });
 });
+
+describe("partition gauges", () => {
+    beforeEach(async () => {
+        await resetDatabase();
+        await prisma.$executeRawUnsafe("DELETE FROM events_default");
+    });
+    it("are read from the database by any process, not only the one that ran the roll-up", async () => {
+        const { register } = await import("prom-client");
+        await rollUpEvents();
+        const text = await register.metrics();
+        expect(text).toMatch(/^event_partition_days_ahead 30$/m);
+        expect(text).toMatch(/^events_in_default_partition 0$/m);
+    });
+});
