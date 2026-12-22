@@ -10,6 +10,8 @@ export const retries = {
     images: { attempts: 3, backoff: { type: "exponential", delay: 10000, jitter: 0.5 } },
     // money: keep trying for about eleven hours (10 s, 20 s ... the last wait almost six hours). The stored event is never lost meanwhile
     payments: { attempts: 13, backoff: { type: "exponential", delay: 10000, jitter: 0.5 } },
+    // a search document a little late is fine; a few tries over about a minute, then a person looks (or the next rebuild fixes it)
+    search: { attempts: 5, backoff: { type: "exponential", delay: 2000, jitter: 0.5 } },
     // a chore that fails isn't retried: its next run comes round anyway
     maintenance: { attempts: 1 }
 };

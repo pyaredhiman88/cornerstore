@@ -132,7 +132,7 @@ describe.skipIf(!process.env.REDIS_JOBS_URL)("the email queue", () => {
         const page = await (await loginAs("admin@cornerstore.example")).get("/api/v1/admin/queues").expect(200);
         expect(page.text).toContain("<html");
         const api = await (await loginAs("admin@cornerstore.example")).get("/api/v1/admin/queues/api/queues").expect(200);
-        expect(api.body.queues.map(q => q.name).sort()).toEqual(["email", "images", "maintenance", "payments"]);
+        expect(api.body.queues.map(q => q.name).sort()).toEqual(["email", "images", "maintenance", "payments", "search"]);
     });
 
     it("three workers starting means four schedules, not twelve", async () => {

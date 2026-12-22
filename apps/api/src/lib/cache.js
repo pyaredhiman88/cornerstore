@@ -2,13 +2,14 @@ import client from "prom-client";
 import { cacheRedis as redis } from "./redis.js";
 import { logger } from "../logger.js";
 import { markChanged } from "./replica.js";
+import { queueIndex } from "../search/indexProduct.js";
 
 const lookups = new client.Counter({
     name: "cache_lookups_total", help: "Questions asked of the cache", labelNames: ["result"]
 });
 
 // Change this when the shape of a cached answer changes: the old copies are never asked for again
-const SHAPE = "v1";
+const SHAPE = "v2";   // v2: search answers carry facet counts
 
 // Look in the cache first. Not there: work it out, and leave a copy for whoever asks next.
 export async function cached(key, seconds, load) {
@@ -40,6 +41,8 @@ export async function cachedList(key, seconds, load) {
 export async function forgetProduct(id, { lists = true } = {}) {
     // and for a few seconds, read it from the primary: a replica a moment behind would put the old price straight back
     await markChanged(`product:${id}`, ...(lists ? ["catalogue"] : []));
+    // and when anything a list shows has changed, the search engine's copy needs updating too
+    if (lists) await queueIndex(id);
     if (!redis) return;
     try {
         await redis.del(`${SHAPE}:product:${id}`);
@@ -47,6 +50,17 @@ export async function forgetProduct(id, { lists = true } = {}) {
     } catch (err) {
         // the old copies run out within a minute anyway, but somebody should know
         logger.error({ id, err: err.message }, "cache not cleared: old prices for up to a minute");
+    }
+}
+
+// Every cached list forgotten at once, product pages kept. The search job calls it once its change can be found: a search
+// made in the moment between the change and that would have cached the search engine's older answer for a minute.
+export async function forgetLists() {
+    if (!redis) return;
+    try {
+        await redis.incr(VERSION);
+    } catch (err) {
+        logger.error({ err: err.message }, "lists not cleared: old search answers for up to a minute");
     }
 }
 

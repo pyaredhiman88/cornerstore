@@ -74,10 +74,27 @@ jobs:
         image: redis:8
         ports:
           - 6379:6379
+      # the search engine, for the tests that need the real thing (test/search.test.js). A laptop's settings: no password
+      opensearch:
+        image: opensearchproject/opensearch:3.10.1
+        env:
+          discovery.type: single-node
+          DISABLE_SECURITY_PLUGIN: "true"
+          DISABLE_INSTALL_DEMO_CONFIG: "true"
+          action.auto_create_index: "false"
+          OPENSEARCH_JAVA_OPTS: "-Xms512m -Xmx512m"
+        ports:
+          - 9200:9200
+        options: >-
+          --health-cmd "curl -fs localhost:9200/_cluster/health?wait_for_status=yellow"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 30
     env:
       DATABASE_URL: postgres://postgres:postgres@localhost:5432/cornerstore_test
       REDIS_CACHE_URL: redis://localhost:6379/0
       REDIS_STATE_URL: redis://localhost:6379/1
+      OPENSEARCH_TEST_URL: http://localhost:9200
     defaults:
       run:
         working-directory: apps/api

@@ -2,6 +2,7 @@ import * as email from "./email.js";
 import * as images from "./images.js";
 import * as maintenance from "./maintenance.js";
 import * as payments from "./payments.js";
+import * as search from "./search.js";
 
 // Which function does which job: queue name, then job name
 export const handlers = {
@@ -21,6 +22,9 @@ export const handlers = {
     },
     payments: {
         "stripe event": payments.stripeEvent
+    },
+    search: {
+        "index product": search.indexOne
     }
 };
 

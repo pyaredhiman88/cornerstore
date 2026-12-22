@@ -36,6 +36,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <h1>Cornerstore</h1>
           <nav>
             <Link href="/">Home</Link>
+            {/* a plain form: it works before any JavaScript arrives, and the address holds the search */}
+            <form action="/search" role="search">
+              <label htmlFor="q" className="sr-only">Search the shop</label>
+              <input id="q" name="q" type="search" placeholder="Search" className="rounded border border-line px-2 py-1" />
+            </form>
             <a href="/sale">Sale</a>
             <CartCount />
             <a href="/login">Sign in</a>

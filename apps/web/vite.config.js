@@ -12,7 +12,7 @@ const POLICY = [
   "frame-ancestors 'none'",
 ].join("; ")
 // the storefront's pages (Next.js): the home page, sale, products, categories, the shop's information pages, Next's own files
-const STOREFRONT = "^/($|sale($|\\?)|products/|categories/|terms$|privacy$|returns$|contact$|_next/|__nextjs|sitemap\\.xml|robots\\.txt)"
+const STOREFRONT = "^/($|sale($|\\?)|search($|\\?)|products/|categories/|terms$|privacy$|returns$|contact$|_next/|__nextjs|sitemap\\.xml|robots\\.txt)"
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), tailwindcss()],

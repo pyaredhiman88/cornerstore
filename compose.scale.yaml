@@ -40,6 +40,25 @@ services:
       interval: 2s
       retries: 60
 
+  # the search engine: a copy of the catalogue made for searching (src/search). PostgreSQL stays the truth
+  opensearch:
+    image: opensearchproject/opensearch:3.10.1
+    environment:
+      discovery.type: single-node
+      # FOR A LAPTOP ONLY: no password, no TLS. In production it has both, and only the API can reach it
+      DISABLE_SECURITY_PLUGIN: "true"
+      DISABLE_INSTALL_DEMO_CONFIG: "true"
+      # a document sent before the index exists is an error, not a new index with guessed field types
+      action.auto_create_index: "false"
+      OPENSEARCH_JAVA_OPTS: "-Xms768m -Xmx768m"
+    ports: ["127.0.0.1:9200:9200"]
+    volumes: [scale-search:/usr/share/opensearch/data]
+    deploy: { resources: { limits: { cpus: "1", memory: 1536m } } }
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs localhost:9200/_cluster/health?wait_for_status=yellow&timeout=2s || exit 1"]
+      interval: 5s
+      retries: 30
+
   # the switchboard between our servers and both databases: many connections in, twenty real ones out (ops/pgbouncer)
   pgbouncer:
     image: edoburu/pgbouncer:v1.26.2-p0
@@ -62,6 +81,7 @@ services:
       # and migrations straight to PostgreSQL
       DIRECT_DATABASE_URL: postgresql://cornerstore:practice@db:5432/cornerstore
       DB_POOL_SIZE: "4"
+      OPENSEARCH_URL: http://opensearch:9200
       # two proxies in front: the crowd, pretending to be many visitors, and nginx
       TRUST_PROXY: "2"
       REDIS_CACHE_URL: redis://redis-cache:6379
@@ -90,6 +110,9 @@ services:
       DATABASE_URL: postgresql://cornerstore:practice@pgbouncer:6432/cornerstore
       DIRECT_DATABASE_URL: postgresql://cornerstore:practice@db:5432/cornerstore
       DB_POOL_SIZE: "4"
+      OPENSEARCH_URL: http://opensearch:9200
+      # the worker changes products too (stock after a payment, search updates): it must be able to clear their cached copies
+      REDIS_CACHE_URL: redis://redis-cache:6379
       REDIS_STATE_URL: redis://redis-state:6379
       REDIS_JOBS_URL: redis://redis-state:6379
       SMTP_URL: smtp://mailpit:1025
@@ -185,4 +208,5 @@ volumes:
   scale-private:
   scale-db:
   scale-replica:
+  scale-search:
   scale-state:

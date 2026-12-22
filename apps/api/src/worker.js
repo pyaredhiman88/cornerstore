@@ -22,7 +22,9 @@ const settings = {
     email: { concurrency: 5, limiter: { max: 10, duration: 1000 } },
     images: { concurrency: 2 },
     maintenance: { concurrency: 1 },
-    payments: { concurrency: 5 }
+    payments: { concurrency: 5 },
+    // small requests to the search engine: several at once
+    search: { concurrency: 5 }
 };
 const measure = measureQueues(Object.keys(settings));
 
