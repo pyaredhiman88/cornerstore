@@ -5,6 +5,6 @@ import { requeueStuckEvents } from "../services/webhookService.js";
 
 // The store's own chores. Each returns what it did: Bull Board shows it beside the job
 export const cancelUnpaid = () => cancelUnpaidOrders();
-export const rollUp = async () => { await rollUpEvents(); return "done"; };
+export const rollUp = () => rollUpEvents();
 export const deletions = async () => { await runDeletions(); return "done"; };
 export const requeueStuck = () => requeueStuckEvents();

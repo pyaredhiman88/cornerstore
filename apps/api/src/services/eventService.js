@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { prisma, prismaRead } from "../db.js";
+import client from "prom-client";
 import { logger } from "../logger.js";
 
 // What the browser may report. "order_placed" isn't here: only the server records a sale, when the webhook confirms it.
@@ -76,14 +77,60 @@ export async function lookedNotBought(days = 30) {
         LIMIT 10`;
 }
 
-// Housekeeping: events older than 90 days become daily totals, and the detail is deleted
+// Housekeeping, now that events is split into one partition per day (UTC). Once a day is 90 days old, its events become
+// daily totals and the whole day is dropped: one quick DROP TABLE instead of deleting rows one by one.
+const DAY = 24 * 60 * 60 * 1000;
+const KEEP_DAYS = 90;
+const AHEAD_DAYS = 30;   // if this job stops, a month of warning before events have nowhere to go
+
+const daysAhead = new client.Gauge({ name: "event_partition_days_ahead", help: "How many days ahead the furthest events partition reaches" });
+const inDefault = new client.Gauge({ name: "events_in_default_partition", help: "Events that found no day partition: should be 0" });
+
+const dayName = d => `events_${d.toISOString().slice(0, 10).replaceAll("-", "_")}`;
+const dayOf = name => new Date(`${name.slice(7).replaceAll("_", "-")}T00:00:00Z`);
+
 export async function rollUpEvents() {
-    const cutoff = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
+    const today = new Date(new Date().toISOString().slice(0, 10) + "T00:00:00Z");
+    const cutoff = new Date(Date.now() - KEEP_DAYS * DAY);
+    const days = (await prisma.$queryRaw`
+        SELECT c.relname AS name FROM pg_inherits i JOIN pg_class c ON c.oid = i.inhrelid
+        WHERE i.inhparent = 'events'::regclass AND c.relname <> 'events_default' ORDER BY 1`).map(r => r.name);
+
+    // 1. Days that are over 90 days old: totals in, partition out, both or neither
+    for (const name of days.filter(n => dayOf(n).getTime() + DAY <= cutoff.getTime())) {
+        await prisma.$transaction([
+            prisma.$executeRawUnsafe(`
+                INSERT INTO event_days (day, kind, product_id, count)
+                SELECT at::date, kind, COALESCE(product_id, 0), COUNT(*) FROM "${name}" GROUP BY 1, 2, 3
+                ON CONFLICT (day, kind, product_id) DO UPDATE SET count = event_days.count + EXCLUDED.count`),
+            prisma.$executeRawUnsafe(`DROP TABLE "${name}"`)
+        ]);
+        logger.info({ partition: name }, "events day rolled up and dropped");
+    }
+
+    // 2. Anything that landed in the default partition is handled the old way
     await prisma.$transaction([
         prisma.$executeRaw`
             INSERT INTO event_days (day, kind, product_id, count)
-            SELECT at::date, kind, COALESCE(product_id, 0), COUNT(*) FROM events WHERE at < ${cutoff} GROUP BY 1, 2, 3
+            SELECT at::date, kind, COALESCE(product_id, 0), COUNT(*) FROM events_default WHERE at < ${cutoff} GROUP BY 1, 2, 3
             ON CONFLICT (day, kind, product_id) DO UPDATE SET count = event_days.count + EXCLUDED.count`,
-        prisma.$executeRaw`DELETE FROM events WHERE at < ${cutoff}`
+        prisma.$executeRaw`DELETE FROM events_default WHERE at < ${cutoff}`
     ]);
+
+    // 3. The days ahead. IF NOT EXISTS: run it as often as you like, it only makes what's missing
+    for (let i = 0; i <= AHEAD_DAYS; i++) {
+        const from = new Date(today.getTime() + i * DAY);
+        const to = new Date(from.getTime() + DAY);
+        await prisma.$executeRawUnsafe(`CREATE TABLE IF NOT EXISTS "${dayName(from)}" PARTITION OF events
+            FOR VALUES FROM ('${from.toISOString()}') TO ('${to.toISOString()}')`);
+    }
+
+    // 4. What the alarms watch
+    const [{ furthest, stray }] = await prisma.$queryRaw`
+        SELECT (SELECT max(c.relname) FROM pg_inherits i JOIN pg_class c ON c.oid = i.inhrelid
+                WHERE i.inhparent = 'events'::regclass AND c.relname <> 'events_default') AS furthest,
+               (SELECT COUNT(*)::int FROM events_default) AS stray`;
+    daysAhead.set(Math.round((dayOf(furthest) - today) / DAY));
+    inDefault.set(stray);
+    return { ahead: Math.round((dayOf(furthest) - today) / DAY), stray };
 }

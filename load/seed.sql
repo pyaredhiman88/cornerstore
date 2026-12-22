@@ -4,7 +4,7 @@ SET client_min_messages = warning;
 CREATE EXTENSION IF NOT EXISTS pg_stat_statements;
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 SELECT setseed(0.42);
-TRUNCATE users, products, categories, orders RESTART IDENTITY CASCADE;
+TRUNCATE users, products, categories, orders, events, event_days RESTART IDENTITY CASCADE;
 
 INSERT INTO categories (name, slug)
 SELECT n, lower(n) FROM unnest(ARRAY['Bags','Lighting','Drinkware','Stationery','Garden','Textiles','Audio','Frames']) n;
@@ -42,5 +42,12 @@ INSERT INTO reviews (product_id, user_id, rating, body, created_at)
 SELECT 1 + (random() * 19999)::int, 1 + (random() * 49999)::int, 1 + (random() * 4)::int, 'Works well, and it looks good too.',
        now() - random() * interval '730 days'
 FROM generate_series(1, 100000) ON CONFLICT DO NOTHING;
+
+-- what shoppers did in the last 92 days: about 40,000 events a day
+INSERT INTO events (kind, page, product_id, device, source, visitor, at)
+SELECT (ARRAY['page_view','page_view','page_view','product_view','product_view','add_to_cart','checkout_started'])[1 + (random() * 6)::int],
+       '/products', 1 + (random() * 19999)::int, CASE WHEN random() < .6 THEN 'phone' ELSE 'desktop' END, NULL,
+       substr(md5((random() * 30000)::int::text), 1, 16), now() - random() * interval '92 days'
+FROM generate_series(1, 3700000);
 
 VACUUM ANALYZE;

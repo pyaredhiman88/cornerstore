@@ -67,3 +67,23 @@ Postgres, Garage, the API, the storefront and Caddy all run on one machine.
 ## Rate limits are counted in memory
 - **Why:** no extra service to run.
 - **Gave up:** the counts reset when the API restarts, and a second API copy would keep its own counts.
+
+## Reads that may be a moment old go to a replica
+- **Why:** the product list, product pages, reviews and the admin's summaries were most of the primary's work. A streaming
+  replica answers them, and the primary's busy time halved under the shop-day test.
+- **Gave up:** a replica is a moment behind. Anything personal or that decides something (cart, orders, account, checkout)
+  stays on the primary. A product changed in the last five seconds is read from the primary too, and if the replica falls more
+  than five seconds behind, every read goes back to the primary (`src/lib/replica.js`).
+
+## Every connection goes through PgBouncer
+- **Why:** each API copy keeps its own pool, so more copies meant "too many clients" errors. PgBouncer, in transaction mode,
+  shares twenty real connections per database among all of them.
+- **Gave up:** a connection is ours for one transaction only, so nothing may rely on a session: no session settings set with
+  SET, no session advisory locks. Migrations take one, so they go straight to the database (`DIRECT_DATABASE_URL`).
+
+## The events table is split into one partition per day
+- **Why:** after 90 days a day of events becomes daily totals, and the whole day is dropped at once instead of deleting rows
+  one by one, which left dead rows and a table that never shrank. Reports that ask about a few days read only those days.
+- **Gave up:** a job has to make the days ahead (thirty of them, `rollUpEvents`), with an alarm if it stops or if anything lands
+  in `events_default`. The key is now the id and the time together. Orders aren't partitioned: five tables point at them and
+  about twenty lookups find an order by id alone, which would have to check every partition. Not worth it at our size.
