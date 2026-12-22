@@ -1,5 +1,5 @@
 import express from "express";
-import { prisma } from "../db.js";
+import { prisma, prismaRead } from "../db.js";
 import { validate, checkId } from "../middleware/validate.js";
 import { refreshStorefront } from "../lib/storefront.js";
 import {
@@ -47,13 +47,13 @@ adminRouter.get("/summary", async (req, res) => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     const [ordersToday, revenue, toShip, lowStock] = await Promise.all([
-        prisma.order.count({ where: { createdAt: { gte: today } } }),
-        prisma.order.aggregate({
+        prismaRead.order.count({ where: { createdAt: { gte: today } } }),
+        prismaRead.order.aggregate({
             _sum: { totalCents: true },
             where: { createdAt: { gte: today }, status: { in: ["paid", "shipped", "delivered"] } }
         }),
-        prisma.order.count({ where: { status: "paid" } }),
-        prisma.product.count({ where: { isActive: true, stock: { lt: 5 } } })
+        prismaRead.order.count({ where: { status: "paid" } }),
+        prismaRead.product.count({ where: { isActive: true, stock: { lt: 5 } } })
     ]);
     res.json({ ordersToday, revenueTodayCents: revenue._sum.totalCents ?? 0, toShip, lowStock });
 });

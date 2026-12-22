@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { prisma } from "../db.js";
+import { prisma, prismaRead } from "../db.js";
 import { logger } from "../logger.js";
 
 // What the browser may report. "order_placed" isn't here: only the server records a sale, when the webhook confirms it.
@@ -47,10 +47,10 @@ export async function recordSale(orderId) {
 export async function funnel(days = 7) {
     const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
     const [visitors] =
-        await prisma.$queryRaw`SELECT COUNT(DISTINCT visitor)::int AS n FROM events
+        await prismaRead.$queryRaw`SELECT COUNT(DISTINCT visitor)::int AS n FROM events
                                WHERE kind = 'page_view' AND at >= ${since}`;
     // every step in visitors too, like the first: a visitor who opens checkout twice is still one visitor
-    const steps = await prisma.$queryRaw`SELECT kind, COUNT(DISTINCT visitor)::int AS visitors, COUNT(*)::int AS events
+    const steps = await prismaRead.$queryRaw`SELECT kind, COUNT(DISTINCT visitor)::int AS visitors, COUNT(*)::int AS events
                                          FROM events WHERE at >= ${since} GROUP BY kind`;
     const count = (kind, what = "visitors") => steps.find(s => s.kind === kind)?.[what] ?? 0;
     return [
@@ -64,7 +64,7 @@ export async function funnel(days = 7) {
 // Lots of interest, few sales: the products viewed the most and added to a cart the least
 export async function lookedNotBought(days = 30) {
     const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
-    return prisma.$queryRaw`
+    return prismaRead.$queryRaw`
         SELECT p.id, p.name,
                COUNT(*) FILTER (WHERE e.kind = 'product_view')::int AS views,
                COUNT(*) FILTER (WHERE e.kind = 'add_to_cart')::int AS adds

@@ -16,3 +16,9 @@ export const pool = new pg.Pool({
 });
 const adapter = new PrismaPg(pool);
 export const prisma = new PrismaClient({ adapter, log: [{ emit: "event", level: "query" }] });
+
+// The read replica: reads that may be a moment old. No replica set: the same pool and client as above, so nothing changes.
+export const readPool = config.READ_DATABASE_URL
+    ? new pg.Pool({ connectionString: config.READ_DATABASE_URL, max: config.DB_POOL_SIZE, connectionTimeoutMillis: 5000, options: "-c TimeZone=UTC" })
+    : pool;
+export const prismaRead = readPool === pool ? prisma : new PrismaClient({ adapter: new PrismaPg(readPool), log: [{ emit: "event", level: "query" }] });

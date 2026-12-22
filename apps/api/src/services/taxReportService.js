@@ -1,10 +1,10 @@
-import { prisma } from "../db.js";
+import { prismaRead } from "../db.js";
 import { toCsv } from "../lib/csv.js";
 
 // For the accountant: per region, for paid orders placed between two dates, what was sold, the tax collected,
 // and the tax given back with refunds. Read from what each order stored, never worked out again.
 export async function taxReport(from, to) {
-    const rows = await prisma.$queryRaw`
+    const rows = await prismaRead.$queryRaw`
         SELECT i.tax_region AS region,
                SUM(i.unit_price_cents * i.quantity)::int AS sales,
                SUM(i.tax_cents)::int AS tax
@@ -12,7 +12,7 @@ export async function taxReport(from, to) {
         JOIN payments p ON p.order_id = o.id AND p.status = 'succeeded'
         WHERE o.created_at >= ${from} AND o.created_at < ${to}
         GROUP BY i.tax_region ORDER BY i.tax_region`;
-    const refunds = await prisma.$queryRaw`
+    const refunds = await prismaRead.$queryRaw`
         SELECT MIN(i.tax_region) AS region, SUM(r.tax_cents)::int AS tax
         FROM refunds r JOIN orders o ON o.id = r.order_id JOIN order_items i ON i.order_id = o.id
         WHERE r.status = 'succeeded' AND r.created_at >= ${from} AND r.created_at < ${to}

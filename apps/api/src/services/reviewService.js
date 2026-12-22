@@ -1,4 +1,4 @@
-import { prisma } from "../db.js";
+import { prisma, prismaRead } from "../db.js";
 import { HttpError } from "../lib/HttpError.js";
 import { decodeCursor, cutPage } from "../lib/pagination.js";
 import { storeReviewPhoto } from "./imageService.js";
@@ -29,7 +29,7 @@ export async function reviewPage(productId, { cursor, limit }) {
             { createdAt: after.createdAt, id: { lt: after.id } }
         ];
     }
-    const rows = await prisma.review.findMany({
+    const rows = await prismaRead.review.findMany({
         where, include: { user: { select: { name: true } } },
         orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: limit + 1
     });
@@ -56,7 +56,7 @@ export async function addReview(productId, { userId, rating, body, file }) {
 
 // How many reviews a product has and their average rating (null when there are none)
 export async function reviewSummary(productId) {
-    const { _count, _avg } = await prisma.review.aggregate({
+    const { _count, _avg } = await prismaRead.review.aggregate({
         where: { productId }, _count: { _all: true }, _avg: { rating: true }
     });
     const average = _avg.rating === null ? null : Math.round(_avg.rating * 10) / 10;

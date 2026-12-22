@@ -279,7 +279,7 @@
     {
       "id": 7,
       "type": "timeseries",
-      "title": "Saturation: how busy the database is",
+      "title": "Saturation: how busy each database is",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -315,7 +315,7 @@
         {
           "refId": "A",
           "expr": "rate(pg_stat_database_active_time_seconds_total{datname=\"cornerstore\"}[30s])",
-          "legendFormat": "queries running at once, on average"
+          "legendFormat": "{{job}}"
         }
       ]
     },

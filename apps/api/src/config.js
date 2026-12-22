@@ -11,6 +11,8 @@ const envSchema = z.object({
     CORS_ORIGIN: z.url(),
     NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
     DATABASE_URL: z.url(),
+    // a read replica: a copy that answers questions only. Left out: every read goes to DATABASE_URL, as before
+    READ_DATABASE_URL: z.url().optional(),
     // how many connections this copy of the API keeps open to the database
     DB_POOL_SIZE: z.coerce.number().int().min(1).max(50).default(10),
     // the cache: copies of catalogue answers. Left out: every answer comes from the database
