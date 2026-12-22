@@ -54,6 +54,26 @@ app.use(requestId);
 // which copy answered: its machine's name (in Kubernetes, the pod's name). Handy when there are many
 const copy = os.hostname();
 app.use((req, res, next) => { res.set("X-Copy", copy); next(); });
+
+// The health checks come first, before the rate limit and the request log. Kubernetes asks every few seconds, every
+// question from the same address: behind the rate limit, they were refused after a few minutes (429) and Kubernetes
+// restarted healthy copies, again and again. A health check depends on nothing it doesn't need to.
+
+// Is this process working at all? Nothing else: no database, no Redis. Kubernetes restarts a copy that fails this
+// (the liveness probe), and a database's bad minute must never restart every copy at once.
+app.get("/api/livez", (req, res) => res.json({ ok: true }));
+
+// Is the API alive, and can it reach its database? For Docker's healthcheck, for Kubernetes' readiness probe (no
+// requests until it passes), and for us.
+app.get("/api/healthz", async (req, res) => {
+    try {
+        await prisma.$queryRaw`SELECT 1`;
+        res.json({ ok: true });
+    } catch {
+        res.status(503).json({ ok: false, error: "database unreachable" });
+    }
+});
+
 app.use(logRequests);
 app.use(measureRequests);
 app.use(cors({ origin: config.CORS_ORIGIN, credentials: true }));
@@ -95,21 +115,6 @@ app.use("/api/v1", v1);
 
 // which commit is running: after a deploy, the pipeline asks
 app.get("/api/version", (req, res) => res.json({ commit: process.env.GIT_SHA ?? "dev" }));
-
-// Is this process working at all? Nothing else: no database, no Redis. Kubernetes restarts a copy that fails this
-// (the liveness probe), and a database's bad minute must never restart every copy at once.
-app.get("/api/livez", (req, res) => res.json({ ok: true }));
-
-// Is the API alive, and can it reach its database? For Docker's healthcheck, for Kubernetes' readiness probe (no
-// requests until it passes), and for us.
-app.get("/api/healthz", async (req, res) => {
-    try {
-        await prisma.$queryRaw`SELECT 1`;
-        res.json({ ok: true });
-    } catch {
-        res.status(503).json({ ok: false, error: "database unreachable" });
-    }
-});
 
 // GraphQL: one read-only address for the catalogue, beside the REST routes
 app.all("/graphql", createHandler({ schema, rootValue, validationRules: [maxDepth(5)] }));

@@ -5,7 +5,7 @@ kind: Deployment
 metadata:
   name: api
 spec:
-  replicas: 3
+  # no replicas line: the autoscaler (api-autoscaler.yaml) owns that number. If both set it, they fight on every apply
   # which pods are mine: the ones wearing this label
   selector:
     matchLabels:
@@ -18,7 +18,7 @@ spec:
     spec:
       containers:
         - name: api
-          image: cornerstore-api:1
+          image: cornerstore-api:2
           ports:
             - containerPort: 3000
           # settings: the ordinary ones, and the private ones

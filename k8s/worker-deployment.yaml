@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: worker
-          image: cornerstore-api:1
+          image: cornerstore-api:2
           command: ["node", "src/worker.js"]
           envFrom:
             - configMapRef:

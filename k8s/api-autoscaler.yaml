@@ -1,0 +1,22 @@
+# The staffing sheet now says a range: between two and ten copies, as many as keep the processors about 60 % busy.
+# 60 % of what? Of each pod's CPU request (a quarter of a core, in api-deployment.yaml). No request, nothing to divide by.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: api
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: api
+  # never fewer than two: if a lone copy dies, the shop is down while another starts
+  minReplicas: 2
+  # never more than ten: protects the database behind the pods, and the bill
+  maxReplicas: 10
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 60
