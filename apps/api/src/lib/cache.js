@@ -1,6 +1,7 @@
 import client from "prom-client";
 import { cacheRedis as redis } from "./redis.js";
 import { logger } from "../logger.js";
+import { markChanged } from "./replica.js";
 
 const lookups = new client.Counter({
     name: "cache_lookups_total", help: "Questions asked of the cache", labelNames: ["result"]
@@ -37,6 +38,8 @@ export async function cachedList(key, seconds, load) {
 // Call this after the database has committed, never before: a customer reading in between would put the old price back.
 // lists: false when nothing a list shows has changed: in a sale, every order would empty the whole cache.
 export async function forgetProduct(id, { lists = true } = {}) {
+    // and for a few seconds, read it from the primary: a replica a moment behind would put the old price straight back
+    await markChanged(`product:${id}`, ...(lists ? ["catalogue"] : []));
     if (!redis) return;
     try {
         await redis.del(`${SHAPE}:product:${id}`);

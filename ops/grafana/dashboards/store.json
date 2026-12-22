@@ -530,6 +530,54 @@
           "legendFormat": "{{queue}}"
         }
       ]
+    },
+    {
+      "id": 13,
+      "type": "timeseries",
+      "title": "Replica: how far behind it is (seconds)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 48,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "showPoints": "never"
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(replica_lag_seconds)",
+          "legendFormat": "lag"
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (reason) (rate(replica_reads_sent_to_primary_total[30s]))",
+          "legendFormat": "reads sent to the primary: {{reason}}"
+        }
+      ]
     }
   ]
 }

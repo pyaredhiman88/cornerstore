@@ -1,4 +1,5 @@
-import { prisma, prismaRead } from "../db.js";
+import { prisma } from "../db.js";
+import { readerFor } from "../lib/replica.js";
 import { stockLabel } from "../lib/stockLabel.js";
 import { HttpError } from "../lib/HttpError.js";
 import { cached, cachedList, keyFrom } from "../lib/cache.js";
@@ -39,11 +40,12 @@ async function findProducts({ filters, sort, page, limit, applied }) {
     const orderBy = sort ? [{ [SORT_FIELD[sort.field]]: sort.order }, { id: "asc" }]
                          : { id: "asc" };
 
+    const db = await readerFor("catalogue");
     const [products, total] = await Promise.all([
-        prismaRead.product.findMany({
+        db.product.findMany({
             where, orderBy, skip: (page - 1) * limit, take: limit, include: { category: true }
         }),
-        prismaRead.product.count({ where })
+        db.product.count({ where })
     ]);
     const items = products.map(p => {
         const { description, inStock, ...item } = toPublicProduct(p);
@@ -54,7 +56,7 @@ async function findProducts({ filters, sort, page, limit, applied }) {
 
 
 export async function getProductBySlug(slug) {
-    const product = await prismaRead.product.findUnique({ where: { slug }, select: PUBLIC_COLUMNS });
+    const product = await (await readerFor("catalogue")).product.findUnique({ where: { slug }, select: PUBLIC_COLUMNS });
     if (!product || !product.isActive) throw new HttpError("Product not found", 404, "PRODUCT_NOT_FOUND");
     return toPublicProduct(product);
 }
@@ -67,7 +69,7 @@ export async function getProduct(id) {
 }
 
 async function findProduct(id) {
-    const product = await prismaRead.product.findUnique({ where: { id }, select: PUBLIC_COLUMNS });
+    const product = await (await readerFor(`product:${id}`)).product.findUnique({ where: { id }, select: PUBLIC_COLUMNS });
     return product?.isActive ? toPublicProduct(product) : {};
 }
 
