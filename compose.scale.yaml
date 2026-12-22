@@ -59,6 +59,20 @@ services:
       interval: 5s
       retries: 30
 
+  # a stand-in for Stripe (practice only): answers the calls the shop makes and takes no money, so pretend crowds can
+  # check out. DELAY_MS slows it down, to see a slow outside service
+  stripe-standin:
+    image: node:26-alpine
+    command: ["node", "/standin/server.js"]
+    volumes: ["./load/stripe-standin:/standin:ro"]
+    environment:
+      DELAY_MS: ${STRIPE_DELAY_MS:-0}
+
+  # where traces go, and a page to look at them: http://localhost:16686. OTLP in on 4318 (HTTP)
+  jaeger:
+    image: jaegertracing/jaeger:2.23.0
+    ports: ["127.0.0.1:16686:16686"]
+
   # the switchboard between our servers and both databases: many connections in, twenty real ones out (ops/pgbouncer)
   pgbouncer:
     image: edoburu/pgbouncer:v1.26.2-p0
@@ -82,6 +96,8 @@ services:
       DIRECT_DATABASE_URL: postgresql://cornerstore:practice@db:5432/cornerstore
       DB_POOL_SIZE: "4"
       OPENSEARCH_URL: http://opensearch:9200
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+      OTEL_SERVICE_NAME: cornerstore-api
       # two proxies in front: the crowd, pretending to be many visitors, and nginx
       TRUST_PROXY: "2"
       REDIS_CACHE_URL: redis://redis-cache:6379
@@ -104,13 +120,15 @@ services:
     build: { context: ./apps, dockerfile: api/Dockerfile }
     # migrations first, like the API: a worker that starts first would run jobs against yesterday's tables.
     # Two copies migrating at once is safe: Prisma takes a lock in the database, and the second finds nothing to do
-    command: ["sh", "-c", "npx prisma migrate deploy --config prisma7.config.ts && exec node src/worker.js"]
+    command: ["sh", "-c", "npx prisma migrate deploy --config prisma7.config.ts && exec node --import ./src/tracing.js src/worker.js"]
     env_file: load/practice.env
     environment:
       DATABASE_URL: postgresql://cornerstore:practice@pgbouncer:6432/cornerstore
       DIRECT_DATABASE_URL: postgresql://cornerstore:practice@db:5432/cornerstore
       DB_POOL_SIZE: "4"
       OPENSEARCH_URL: http://opensearch:9200
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+      OTEL_SERVICE_NAME: cornerstore-worker
       # the worker changes products too (stock after a payment, search updates): it must be able to clear their cached copies
       REDIS_CACHE_URL: redis://redis-cache:6379
       REDIS_STATE_URL: redis://redis-state:6379

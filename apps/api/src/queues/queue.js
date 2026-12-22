@@ -1,6 +1,7 @@
 import { Queue } from "bullmq";
 import { connection } from "./connection.js";
 import { logger } from "../logger.js";
+import { telemetry } from "./telemetry.js";
 
 // How hard each queue tries. The gap doubles each time (delay × 2, × 4 ...), and jitter makes each wait a little shorter at
 // random, so jobs that failed together don't all come back together. The number comes from how long the work stays useful.
@@ -22,6 +23,7 @@ export function queue(name) {
     if (!queues.has(name)) {
         queues.set(name, new Queue(name, {
             connection,
+            telemetry,
             defaultJobOptions: {
                 ...retries[name],
                 // finished jobs: a day, for debugging. Failed ones: two weeks, because a person has to look at them

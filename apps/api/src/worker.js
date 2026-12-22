@@ -7,6 +7,7 @@ import { startMetrics } from "./metrics.js";
 import { pool } from "./db.js";
 import { logger } from "./logger.js";
 import { config } from "./config.js";
+import { telemetry } from "./queues/telemetry.js";
 
 // The back room: the same code as the API, started with a different command. It takes jobs off the queues and does them.
 if (!connection) {
@@ -29,7 +30,7 @@ const settings = {
 const measure = measureQueues(Object.keys(settings));
 
 const workers = Object.entries(settings).map(([name, opts]) => {
-    const worker = new Worker(name, job => handlerFor(name, job.name)(job), { connection, ...opts });
+    const worker = new Worker(name, job => handlerFor(name, job.name)(job), { connection, telemetry, ...opts });
     worker.on("completed", (job, result) => {
         measure(name, job, "done");
         logger.info({ queue: name, job: job.name, id: job.id, data: job.data, result }, "job done");
