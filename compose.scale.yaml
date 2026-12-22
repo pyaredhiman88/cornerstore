@@ -98,6 +98,9 @@ services:
       OPENSEARCH_URL: http://opensearch:9200
       OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
       OTEL_SERVICE_NAME: cornerstore-api
+      # every trace while practising; a busy shop keeps a sample (load runs: OTEL_TRACES_SAMPLER_ARG=0.01, one in a hundred)
+      OTEL_TRACES_SAMPLER: parentbased_traceidratio
+      OTEL_TRACES_SAMPLER_ARG: ${OTEL_TRACES_SAMPLER_ARG:-1}
       # two proxies in front: the crowd, pretending to be many visitors, and nginx
       TRUST_PROXY: "2"
       REDIS_CACHE_URL: redis://redis-cache:6379
@@ -129,6 +132,9 @@ services:
       OPENSEARCH_URL: http://opensearch:9200
       OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
       OTEL_SERVICE_NAME: cornerstore-worker
+      # every trace while practising; a busy shop keeps a sample (load runs: OTEL_TRACES_SAMPLER_ARG=0.01, one in a hundred)
+      OTEL_TRACES_SAMPLER: parentbased_traceidratio
+      OTEL_TRACES_SAMPLER_ARG: ${OTEL_TRACES_SAMPLER_ARG:-1}
       # the worker changes products too (stock after a payment, search updates): it must be able to clear their cached copies
       REDIS_CACHE_URL: redis://redis-cache:6379
       REDIS_STATE_URL: redis://redis-state:6379

@@ -9,6 +9,7 @@ import { announceStock } from "../lib/stockEvents.js";
 import { toCsv } from "../lib/csv.js";
 import { taxFor } from "./checkoutService.js";
 import { closeCheckout } from "./paymentService.js";
+import { giveBack } from "../lib/saleGate.js";
 
 // Demo orders for the seed only (Section 12): no cart, no checks. Customers order through placeOrder.
 export async function seedOrder(userId, items) {
@@ -31,6 +32,7 @@ export async function seedOrder(userId, items) {
 }
 
 // Four steps, all or none. Every query inside uses tx: one that doesn't runs outside, and a rollback can't undo it.
+// In a flash sale, the doorman (middleware/saleDoor.js) has already turned away everyone who can't win.
 export async function placeOrder(userId, { addressId, expectedTotal }) {
     // The tax first, outside the transaction: a call to another company doesn't belong inside a database lock.
     // Inside, priceOrder checks the cart is still the one the tax was worked out for.
@@ -210,8 +212,10 @@ export async function cancelOrder(userId, id, byUserId = userId) {
                 data: { productId: i.productId, change: i.quantity, reason: "cancelled", orderId: order.id, byUserId }
             });
         }
-        return { id: order.id, status: "cancelled", productIds: order.items.map(i => i.productId) };
+        return { id: order.id, status: "cancelled", items: order.items, productIds: order.items.map(i => i.productId) };
     });
+    // a sale item back on the shelf: its place at the door too
+    await giveBack(result.items);
     publish("order.status", { orderId: id, status: "cancelled" });
     await announceStock(result.productIds);
     return { id: result.id, status: result.status };
