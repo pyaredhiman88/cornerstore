@@ -1,3 +1,4 @@
+import { prisma } from "../db.js";
 import { cancelUnpaidOrders } from "../services/orderService.js";
 import { rollUpEvents } from "../services/eventService.js";
 import { runDeletions } from "../services/privacyService.js";
@@ -8,3 +9,8 @@ export const cancelUnpaid = () => cancelUnpaidOrders();
 export const rollUp = () => rollUpEvents();
 export const deletions = async () => { await runDeletions(); return "done"; };
 export const requeueStuck = () => requeueStuckEvents();
+// events sent more than a week ago: Kafka has them, the outbox doesn't need them
+export const clearOutbox = async () => {
+    const { count } = await prisma.outbox.deleteMany({ where: { publishedAt: { lt: new Date(Date.now() - 7 * 24 * 3600 * 1000) } } });
+    return `${count} removed`;
+};

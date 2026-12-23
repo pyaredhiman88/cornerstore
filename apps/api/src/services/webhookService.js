@@ -7,7 +7,7 @@ import { stripe } from "../lib/stripe.js";
 import { issueInvoice } from "./invoiceService.js";
 import { enqueueStripeEvent } from "../queues/payments.js";
 import { recordSale } from "./eventService.js";
-import { publishEvent } from "../events/publishEvent.js";
+import { addToOutbox } from "../events/outbox.js";
 
 const REFUND_EVENTS = ["refund.created", "refund.updated", "refund.failed"];
 
@@ -62,14 +62,16 @@ async function handleStripeEvent(event) {
             return logger.error({ orderId, amount: session.amount_total, total: order.totalCents }, "webhook doesn't match the order");
         }
         // paid already: by an earlier try of this same job. Carry on with the steps after, each of which checks itself
-        if (order.status === "paid") return order;
+        if (order.status === "paid") return true;
         await changeOrderStatus(tx, order, "paid");
+        await addToOutbox(tx, "order.paid", { orderId, userId: order.userId, totalCents: order.totalCents,
+            lines: order.items.map(i => ({ productId: i.productId, quantity: i.quantity, unitPriceCents: i.unitPriceCents })) });
         // keep the payment's own id too: a refund has to point at it
         await tx.payment.update({
             where: { id: payment.id }, data: { status: "succeeded", paymentIntentId: session.payment_intent }
         });
         logger.info({ orderId, event: event.id }, "order marked paid");
-        return order;
+        return true;
     });
     if (!paid) return;
     publish("order.status", { orderId, status: "paid" });
@@ -78,9 +80,6 @@ async function handleStripeEvent(event) {
     await issueInvoice(orderId);
     // the number that matters most, counted by the server: browsers close early, block things, and can be made to lie
     await recordSale(orderId);
-    await publishEvent("order.paid", { orderId, userId: paid.userId, totalCents: paid.totalCents,
-        lines: paid.items.map(i => ({ productId: i.productId, quantity: i.quantity, unitPriceCents: i.unitPriceCents })) })
-        .catch(err => logger.error({ err: err.message, orderId }, "order.paid not sent"));
 }
 
 // The sale really happened: tell the tax service, so its report counts the tax we collected. Our own copy stays as it is.

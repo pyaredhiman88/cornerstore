@@ -5,8 +5,7 @@ import { toPublicOrder } from "./orderService.js";
 import { publish } from "../lib/events.js";
 import { randomUUID } from "node:crypto";
 import { createRefund, refundSummary } from "./refundService.js";
-import { publishEvent } from "../events/publishEvent.js";
-import { logger } from "../logger.js";
+import { addToOutbox } from "../events/outbox.js";
 
 // What staff may do: the order lifecycle, without "paid". Only a verified payment webhook marks an order paid.
 export const allowedNext = status => (NEXT[status] ?? []).filter(s => s !== "paid");
@@ -69,17 +68,13 @@ export async function moveOrder(id, to, byUserId) {
                 data: { productId: i.productId, change: i.quantity, reason: "cancelled", orderId: order.id, byUserId }
             });
         }
+        await addToOutbox(tx, "order.cancelled", { orderId: order.id, userId: order.userId, totalCents: order.totalCents,
+            lines: order.items.map(i => ({ productId: i.productId, quantity: i.quantity, unitPriceCents: i.unitPriceCents })) });
         // a paid order gives all its money back: a refund row, made after this commits
         return order.payments.some(p => p.status === "succeeded");
     });
     // announced only now: the transaction has committed, so the change is really saved
     publish("order.status", { orderId: id, status: to });
-    if (to === "cancelled") {
-        const order = await prisma.order.findUnique({ where: { id }, include: { items: true } });
-        await publishEvent("order.cancelled", { orderId: id, userId: order.userId, totalCents: order.totalCents,
-            lines: order.items.map(i => ({ productId: i.productId, quantity: i.quantity, unitPriceCents: i.unitPriceCents })) })
-            .catch(err => logger.error({ err: err.message, orderId: id }, "order.cancelled not sent"));
-    }
     // the same path as any refund: the checks, the key, and Stripe's webhook to say it's done.
     // The stock went back with the cancel above, so restock stays off.
     if (refund) {

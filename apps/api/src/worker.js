@@ -8,7 +8,6 @@ import { pool } from "./db.js";
 import { logger } from "./logger.js";
 import { config } from "./config.js";
 import { telemetry } from "./queues/telemetry.js";
-import { startPublisher, stopPublisher } from "./events/publishEvent.js";
 
 // The back room: the same code as the API, started with a different command. It takes jobs off the queues and does them.
 if (!connection) {
@@ -45,15 +44,12 @@ const workers = Object.entries(settings).map(([name, opts]) => {
 await startSchedules();
 // its own metrics page, like every API copy: Prometheus visits each worker too
 startMetrics(config.WORKER_METRICS_PORT);
-// the payment job announces order.paid
-await startPublisher();
 logger.info({ queues: Object.keys(settings) }, "worker ready");
 
 // A deploy asks us to stop: finish the jobs we're holding, take no new ones, then leave
 process.on("SIGTERM", async () => {
     logger.info("stopping: finishing the jobs we hold");
     await Promise.all(workers.map(w => w.close()));
-    await stopPublisher();
     await pool.end();
     logger.info("stopped");
     process.exit(0);

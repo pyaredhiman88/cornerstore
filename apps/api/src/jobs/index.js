@@ -18,7 +18,8 @@ export const handlers = {
         "cancel unpaid orders": maintenance.cancelUnpaid,
         "roll up events": maintenance.rollUp,
         "run deletions": maintenance.deletions,
-        "requeue stuck events": maintenance.requeueStuck
+        "requeue stuck events": maintenance.requeueStuck,
+        "clear sent outbox": maintenance.clearOutbox
     },
     payments: {
         "stripe event": payments.stripeEvent

@@ -135,11 +135,11 @@ describe.skipIf(!process.env.REDIS_JOBS_URL)("the email queue", () => {
         expect(api.body.queues.map(q => q.name).sort()).toEqual(["email", "images", "maintenance", "payments", "search"]);
     });
 
-    it("three workers starting means four schedules, not twelve", async () => {
+    it("three workers starting means five schedules, not fifteen", async () => {
         const { startSchedules } = await import("../src/queues/schedules.js");
         await queue("maintenance").obliterate({ force: true });
         await Promise.all([startSchedules(), startSchedules(), startSchedules()]);
-        expect(await queue("maintenance").getJobSchedulersCount()).toBe(4);
+        expect(await queue("maintenance").getJobSchedulersCount()).toBe(5);
     });
 
     it("an event whose job was lost is queued again, and only an old one", async () => {
