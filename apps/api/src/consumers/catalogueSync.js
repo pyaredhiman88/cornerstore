@@ -5,6 +5,7 @@ import { giveBack } from "../lib/saleGate.js";
 // Catalogue sync: an order changed some products' stock. Their cached pages and search documents are stale, the screens
 // watching them want the new label, and a cancelled order's places go back to the sale's doorman.
 // Twice? Harmless: clearing a cache key, re-indexing and telling the screens can all be repeated.
+// Replay? Safe, and pointless: it only refreshes what is there now.
 const productIds = event => event.data.lines.map(l => l.productId);
 
 await createConsumer("catalogue-sync", {

@@ -604,3 +604,13 @@ model Outbox {
 
   @@map("outbox")
 }
+
+// Which reader has handled which event (one row per event per reader): how a reader that adds refuses a repeat
+model ProcessedEvent {
+  consumer    String
+  eventId     String   @map("event_id") @db.Uuid
+  processedAt DateTime @default(now()) @map("processed_at") @db.Timestamptz
+
+  @@id([consumer, eventId])
+  @@map("processed_events")
+}

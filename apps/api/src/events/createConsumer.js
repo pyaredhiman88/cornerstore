@@ -1,10 +1,13 @@
 import { kafka, TOPIC } from "./kafka.js";
 import { orderEvent } from "./orderEvents.js";
 import { logger } from "../logger.js";
+import { prisma } from "../db.js";
 
 // The careful parts, written once. groupId: this reader's name, and its place in the book.
-// handlers: { "order.paid": async (event) => ... }. A type this reader has no handler for is skipped: that's normal.
-export async function createConsumer(groupId, handlers) {
+// handlers: { "order.paid": async (event, tx) => ... }. A type this reader has no handler for is skipped: that's normal.
+// idempotent: true for a reader whose work isn't safe to repeat. The handler then gets a transaction, and the event's id is
+// recorded in it, with the work: both are saved, or neither. A repeat is refused by the unique key and changes nothing.
+export async function createConsumer(groupId, handlers, { idempotent = false } = {}) {
     if (!kafka) {
         logger.fatal("KAFKA_BROKERS is not set: there is nothing to read");
         process.exit(1);
@@ -19,7 +22,12 @@ export async function createConsumer(groupId, handlers) {
             const event = orderEvent.parse(JSON.parse(message.value.toString()));
             const handle = handlers[event.type];
             if (!handle) return;
-            await handle(event);
+            if (idempotent) {
+                const done = await once(groupId, event, handle);
+                if (!done) return log.info({ type: event.type, orderId: event.data.orderId, event: event.id }, "skipped: already processed");
+            } else {
+                await handle(event);
+            }
             log.info({ type: event.type, orderId: event.data.orderId, partition, offset: message.offset }, "handled");
         }
     });
@@ -34,4 +42,18 @@ export async function createConsumer(groupId, handlers) {
         });
     }
     return consumer;
+}
+
+// The record and the work in one transaction. P2002: the unique key said we've seen this event: roll back, do nothing
+async function once(consumer, event, handle) {
+    try {
+        await prisma.$transaction(async tx => {
+            await tx.processedEvent.create({ data: { consumer, eventId: event.id } });
+            await handle(event, tx);
+        });
+        return true;
+    } catch (err) {
+        if (err.code === "P2002") return false;
+        throw err;
+    }
 }
