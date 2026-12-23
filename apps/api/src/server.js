@@ -8,6 +8,7 @@ import { startNotifications } from "./services/notificationService.js";
 import { startDeletions } from "./services/privacyService.js";
 import { rollUpEvents } from "./services/eventService.js";
 import { connection } from "./queues/connection.js";
+import { startPublisher, stopPublisher } from "./events/publishEvent.js";
 
 const server = app.listen(config.PORT, () => {
     logger.info(`Server running on http://localhost:${config.PORT}`);
@@ -18,6 +19,8 @@ startMetrics();
 startSockets(server);
 // and when an order ships, the customer's phones hear about it
 startNotifications();
+// one Kafka producer for this copy, for the order events
+await startPublisher();
 // The hourly chores are scheduled jobs now (src/queues/schedules.js), run once for the whole store by a worker.
 // Only a store with no queue (a laptop without Redis) keeps them here, in this one copy
 if (!connection) {
@@ -30,6 +33,7 @@ if (!connection) {
 process.on("SIGTERM", () => {
     logger.info("stopping: finishing the requests we have");
     server.close(async () => {
+        await stopPublisher();
         await pool.end();
         logger.info("stopped");
         process.exit(0);

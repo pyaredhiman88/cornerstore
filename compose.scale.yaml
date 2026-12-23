@@ -96,6 +96,7 @@ services:
       DIRECT_DATABASE_URL: postgresql://cornerstore:practice@db:5432/cornerstore
       DB_POOL_SIZE: "4"
       OPENSEARCH_URL: http://opensearch:9200
+      KAFKA_BROKERS: kafka:19092
       OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
       OTEL_SERVICE_NAME: cornerstore-api
       # every trace while practising; a busy shop keeps a sample (load runs: OTEL_TRACES_SAMPLER_ARG=0.01, one in a hundred)
@@ -130,6 +131,7 @@ services:
       DIRECT_DATABASE_URL: postgresql://cornerstore:practice@db:5432/cornerstore
       DB_POOL_SIZE: "4"
       OPENSEARCH_URL: http://opensearch:9200
+      KAFKA_BROKERS: kafka:19092
       OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
       OTEL_SERVICE_NAME: cornerstore-worker
       # every trace while practising; a busy shop keeps a sample (load runs: OTEL_TRACES_SAMPLER_ARG=0.01, one in a hundred)
