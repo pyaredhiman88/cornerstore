@@ -20,3 +20,11 @@ scrape_configs:
   - job_name: replica
     static_configs:
       - targets: [db-replica-metrics:9187]
+  # Kafka's own numbers, through a small exporter: the lag of every group on every partition
+  - job_name: kafka
+    static_configs:
+      - targets: [kafka-exporter:9308]
+  # the relay's outbox gauge, and each reader's dead-letter count
+  - job_name: events
+    static_configs:
+      - targets: [relay:9465, catalogue-sync:9465, sales-stats:9465, order-emails:9465]

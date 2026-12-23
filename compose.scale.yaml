@@ -191,6 +191,12 @@ services:
     mem_limit: 256m
     depends_on: { kafka: { condition: service_healthy }, worker: { condition: service_started } }
 
+  # Reads every group's offsets and the topics' ends from Kafka, and hands Prometheus the lag
+  kafka-exporter:
+    image: danielqsj/kafka-exporter:v1.12.0
+    command: ["--kafka.server=kafka:19092"]
+    depends_on: { kafka: { condition: service_healthy } }
+
   # The readers of the orders topic: the API's own image, each started with a different command. One copy each for now:
   # a group can share its three partitions among up to three copies.
   catalogue-sync:
