@@ -578,3 +578,16 @@ model IdempotencyKey {
   @@unique([userId, key])
   @@map("idempotency_keys")
 }
+
+// A read model, built from order.paid events by the sales-stats reader (src/consumers/salesStats.js). No foreign key:
+// it's a copy that can be thrown away and rebuilt, and it must never stop an order or a product from changing.
+model ProductSalesDaily {
+  productId    Int      @map("product_id")
+  day          DateTime @db.Date
+  units        Int
+  revenueCents BigInt   @map("revenue_cents")
+
+  @@id([productId, day])
+  @@index([day])
+  @@map("product_sales_daily")
+}

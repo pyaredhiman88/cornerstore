@@ -179,6 +179,39 @@ services:
       interval: 5s
       retries: 30
 
+  # The readers of the orders topic: the API's own image, each started with a different command. One copy each for now:
+  # a group can share its three partitions among up to three copies.
+  catalogue-sync:
+    build: { context: ./apps, dockerfile: api/Dockerfile }
+    command: ["node", "--import", "./src/tracing.js", "src/consumers/catalogueSync.js"]
+    env_file: load/practice.env
+    environment: &reader
+      DATABASE_URL: postgresql://cornerstore:practice@pgbouncer:6432/cornerstore
+      DB_POOL_SIZE: "2"
+      KAFKA_BROKERS: kafka:19092
+      OPENSEARCH_URL: http://opensearch:9200
+      REDIS_CACHE_URL: redis://redis-cache:6379
+      REDIS_STATE_URL: redis://redis-state:6379
+      REDIS_JOBS_URL: redis://redis-state:6379
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+      OTEL_SERVICE_NAME: catalogue-sync
+    mem_limit: 256m
+    depends_on: { kafka: { condition: service_healthy }, worker: { condition: service_started } }
+  sales-stats:
+    build: { context: ./apps, dockerfile: api/Dockerfile }
+    command: ["node", "--import", "./src/tracing.js", "src/consumers/salesStats.js"]
+    env_file: load/practice.env
+    environment: { <<: *reader, OTEL_SERVICE_NAME: sales-stats }
+    mem_limit: 256m
+    depends_on: { kafka: { condition: service_healthy }, worker: { condition: service_started } }
+  order-emails:
+    build: { context: ./apps, dockerfile: api/Dockerfile }
+    command: ["node", "--import", "./src/tracing.js", "src/consumers/orderEmails.js"]
+    env_file: load/practice.env
+    environment: { <<: *reader, OTEL_SERVICE_NAME: order-emails }
+    mem_limit: 256m
+    depends_on: { kafka: { condition: service_healthy }, worker: { condition: service_started } }
+
   # a pretend email service: it takes every email, sends none on, and shows them in an inbox at http://localhost:8025
   mailpit:
     image: axllent/mailpit:v1.35.1

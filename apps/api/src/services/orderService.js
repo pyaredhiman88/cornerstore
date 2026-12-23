@@ -5,11 +5,9 @@ import { cartSubtotal, discountFor, orderTotal } from "../lib/money.js";
 import { cartDiscountFor } from "./discountService.js";
 import { changeOrderStatus } from "../lib/orderStatus.js";
 import { publish } from "../lib/events.js";
-import { announceStock } from "../lib/stockEvents.js";
 import { toCsv } from "../lib/csv.js";
 import { taxFor } from "./checkoutService.js";
 import { closeCheckout } from "./paymentService.js";
-import { giveBack } from "../lib/saleGate.js";
 import { publishEvent } from "../events/publishEvent.js";
 import { logger } from "../logger.js";
 
@@ -54,7 +52,6 @@ export async function placeOrder(userId, { addressId, expectedTotal }) {
     });
     // small: the id and what the row shows. The page asks the API for the rest.
     publish("order.created", { orderId: placed.id, status: placed.status, total: placed.total });
-    await announceStock(placed.productIds);
     // the announcement, to whoever is listening. After the commit: a crash right here and the event is never sent
     await publishEvent("order.placed", { orderId: placed.id, userId, lines: placed.lines, totalCents: placed.total })
         .catch(err => logger.error({ err: err.message, orderId: placed.id }, "order.placed not sent"));
@@ -220,10 +217,7 @@ export async function cancelOrder(userId, id, byUserId = userId) {
         }
         return { id: order.id, status: "cancelled", items: order.items, productIds: order.items.map(i => i.productId), userId: order.userId, totalCents: order.totalCents };
     });
-    // a sale item back on the shelf: its place at the door too
-    await giveBack(result.items);
     publish("order.status", { orderId: id, status: "cancelled" });
-    await announceStock(result.productIds);
     // the lines go with it: a reader needs to know which products came back
     await publishEvent("order.cancelled", { orderId: id, userId: result.userId, totalCents: result.totalCents,
         lines: result.items.map(i => ({ productId: i.productId, quantity: i.quantity, unitPriceCents: i.unitPriceCents })) })

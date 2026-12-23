@@ -5,6 +5,10 @@ vi.hoisted(() => { process.env.REDIS_STATE_URL = "redis://localhost:6409/7"; });
 
 const { prisma } = await import("../src/db.js");
 const { stateRedis } = await import("../src/lib/redis.js");
+// the readers, without Kafka: createConsumer only keeps each reader's handlers, so a test can hand them an event
+const readers = vi.hoisted(() => ({}));
+vi.mock("../src/events/createConsumer.js", () => ({ createConsumer: async (group, handlers) => { readers[group] = handlers; } }));
+await import("../src/consumers/catalogueSync.js");
 const { openSale, placesLeft } = await import("../src/lib/saleGate.js");
 const { loginAs, resetDatabase } = await import("./helpers.js");
 
@@ -55,6 +59,8 @@ describe("the sale gate", () => {
         const placed = await order(maya, MAYA_ADDRESS);
         expect(await placesLeft(SNEAKERS)).toBe(0);
         expect((await maya.post(`/api/v1/orders/${placed.body.id}/cancel`)).status).toBe(200);
+        // the request only announces order.cancelled: the catalogue reader gives the place back when it reads it (27.6)
+        await readers["catalogue-sync"]["order.cancelled"]({ data: { orderId: placed.body.id, lines: [{ productId: SNEAKERS, quantity: 1 }] } });
         expect(await placesLeft(SNEAKERS)).toBe(1);
     });
 

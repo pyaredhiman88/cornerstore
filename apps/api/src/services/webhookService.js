@@ -5,7 +5,6 @@ import { publish } from "../lib/events.js";
 import { settleRefund } from "./refundService.js";
 import { stripe } from "../lib/stripe.js";
 import { issueInvoice } from "./invoiceService.js";
-import { enqueueOrderConfirmation } from "../queues/email.js";
 import { enqueueStripeEvent } from "../queues/payments.js";
 import { recordSale } from "./eventService.js";
 import { publishEvent } from "../events/publishEvent.js";
@@ -77,7 +76,6 @@ async function handleStripeEvent(event) {
     await recordTax(orderId);
     // paid: now, and only now, the invoice gets its number and its file
     await issueInvoice(orderId);
-    await enqueueOrderConfirmation(orderId);
     // the number that matters most, counted by the server: browsers close early, block things, and can be made to lie
     await recordSale(orderId);
     await publishEvent("order.paid", { orderId, userId: paid.userId, totalCents: paid.totalCents,

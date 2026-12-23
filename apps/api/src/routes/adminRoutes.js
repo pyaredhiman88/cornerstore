@@ -57,6 +57,18 @@ adminRouter.get("/summary", async (req, res) => {
     ]);
     res.json({ ordersToday, revenueTodayCents: revenue._sum.totalCents ?? 0, toShip, lowStock });
 });
+// Best sellers of the last seven days, from the read model the sales-stats reader keeps: a small table, already added up,
+// instead of joining every order and line. It's a moment behind the orders, and that's fine for a dashboard.
+adminRouter.get("/sales/best", async (req, res) => {
+    const rows = await prismaRead.$queryRaw`
+        SELECT s.product_id AS id, p.name, SUM(s.units)::int AS units, SUM(s.revenue_cents)::int AS "revenueCents"
+        FROM product_sales_daily s JOIN products p ON p.id = s.product_id
+        WHERE s.day > current_date - 7
+        GROUP BY s.product_id, p.name
+        ORDER BY units DESC, s.product_id
+        LIMIT 5`;
+    res.json(rows);
+});
 // No DELETE: taking a product off sale is a PATCH of isActive, so old orders still make sense
 adminRouter.patch("/products/:id", validate(productUpdateSchema), async (req, res) => {
     const product = await updateProduct(idSchema.parse(req.params.id), req.valid, req.user.id);

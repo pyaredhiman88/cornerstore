@@ -10,8 +10,18 @@ a new version, published beside the old one until every reader has moved.
 
 | Event | What it means | Published when | Data | Who reads it |
 |---|---|---|---|---|
-| `order.placed` | A customer placed an order. Its stock is taken. | After the order's transaction commits (orderService) | orderId, userId, lines (productId, quantity, unitPriceCents at the time), totalCents | |
-| `order.paid` | The order's payment arrived. | After the payment's transaction commits (webhookService) | the same | |
-| `order.cancelled` | The order was cancelled; its stock is back on the shelf. | After the cancel's transaction commits (orderService, adminOrderService) | the same | |
+| `order.placed` | A customer placed an order. Its stock is taken. | After the order's transaction commits (orderService) | orderId, userId, lines (productId, quantity, unitPriceCents at the time), totalCents | catalogue-sync |
+| `order.paid` | The order's payment arrived. | After the payment's transaction commits (webhookService) | the same | sales-stats, order-emails |
+| `order.cancelled` | The order was cancelled; its stock is back on the shelf. | After the cancel's transaction commits (orderService, adminOrderService) | the same | catalogue-sync |
 
 No names, emails or addresses in any event: a reader that needs them looks them up by `userId`, if it's allowed to.
+
+## Readers
+
+Each reader is its own program and its own consumer group, so each gets every event and keeps its own place.
+
+| Group | File | Does | Twice? |
+|---|---|---|---|
+| catalogue-sync | `src/consumers/catalogueSync.js` | clears cached product pages, queues search updates, tells watching screens; gives a cancelled sale item's place back | harmless |
+| sales-stats | `src/consumers/salesStats.js` | adds paid lines to `product_sales_daily` (the dashboard's best sellers) | not yet safe: it adds |
+| order-emails | `src/consumers/orderEmails.js` | hands the confirmation email to the email queue | harmless: the job id and sent_at |
