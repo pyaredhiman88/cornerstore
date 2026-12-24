@@ -48,6 +48,7 @@
     "multer": "^2.5.0",
     "nodemailer": "^10.6.7",
     "openid-client": "^6.9.1",
+    "opossum": "^10.0.0",
     "otplib": "^13.6.0",
     "pdfkit": "^0.21.0",
     "pg": "^8.23.1",

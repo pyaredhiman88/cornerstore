@@ -1,4 +1,6 @@
+import CircuitBreaker from "opossum";
 import { search, PRODUCTS } from "./productIndex.js";
+import { logger } from "../logger.js";
 
 const SORT_FIELD = { name: "name.keyword", price: "priceCents", createdAt: "createdAt" };
 
@@ -39,7 +41,7 @@ export function buildQuery({ q, category, onSale, minPrice, maxPrice, sort, page
 }
 
 // Which products, in what order, and the counts. Nothing the customer reads: that comes from the database
-export async function searchProducts(params) {
+async function ask(params) {
     const { body } = await search.search({ index: PRODUCTS, body: buildQuery(params) });
     return {
         ids: body.hits.hits.map(h => Number(h._id)),
@@ -47,3 +49,13 @@ export async function searchProducts(params) {
         facets: { categories: body.aggregations.categories.buckets.map(b => ({ slug: b.key, count: b.doc_count })) }
     };
 }
+
+// The search engine behind a circuit breaker (28.12). Half a second at most per search; when half the recent searches fail,
+// the breaker opens and searches fail at once, without waiting, and the caller's fallback (the database search) answers.
+// Ten seconds later one search is let through as a test: it works, the breaker closes; it fails, open again.
+const breaker = new CircuitBreaker(ask, { timeout: 500, errorThresholdPercentage: 50, resetTimeout: 10_000 });
+breaker.on("open", () => logger.warn("search breaker open: the database answers searches for now"));
+breaker.on("halfOpen", () => logger.info("search breaker half open: one search goes through as a test"));
+breaker.on("close", () => logger.info("search breaker closed: the search engine is back"));
+
+export const searchProducts = params => breaker.fire(params);
