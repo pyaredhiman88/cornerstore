@@ -25,8 +25,9 @@ describe.skipIf(!process.env.REDIS_STATE_URL)("which database answers a read", (
 
     it("goes back to the replica a few seconds later", async () => {
         await markChanged(`product:${id + 2}`);
-        expect(await stateRedis.ttl(`changed:product:${id + 2}`)).toBeLessThanOrEqual(5);
-        await new Promise(r => setTimeout(r, 5200));
+        // ten seconds: longer than the lag rule takes to notice a stuck replica (28.13)
+        expect(await stateRedis.ttl(`changed:product:${id + 2}`)).toBeLessThanOrEqual(10);
+        await new Promise(r => setTimeout(r, 10200));
         expect(await readerFor(`product:${id + 2}`)).toBe(prismaRead);
-    }, 10000);
+    }, 15000);
 });
