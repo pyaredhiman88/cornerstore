@@ -26,5 +26,5 @@ Each reader is its own program and its own consumer group, so each gets every ev
 | Group | File | Does | Twice? |
 |---|---|---|---|
 | catalogue-sync | `src/consumers/catalogueSync.js` | clears cached product pages, queues search updates, tells watching screens; gives a cancelled sale item's place back | harmless |
-| sales-stats | `src/consumers/salesStats.js` | adds paid lines to `product_sales_daily` (the dashboard's best sellers) | not yet safe: it adds |
+| sales-stats | `src/consumers/salesStats.js` | adds paid lines to `product_sales_daily` (the dashboard's best sellers) | harmless: the event id is saved in `processed_events`, in the same transaction |
 | order-emails | `src/consumers/orderEmails.js` | hands the confirmation email to the email queue | harmless: the job id and sent_at |

@@ -30,3 +30,14 @@ Small pull requests, one purpose each. Read in this order.
 - A test for the new behaviour, and one for each new refusal?
 - Did an existing test change? If an assertion got weaker, why?
 - Do the tests, the lint and the type check all pass?
+
+## 6. Events
+- Is the name something that happened, in the past tense?
+- Is the event saved in the same transaction as the change?
+- What is the key, and what has to stay in order?
+- Each reader: what if the event comes twice, or late?
+- Is it safe to replay, or does it act on the world?
+- Does money move in a job with the provider's key?
+- Is there a name, an email or an address in it?
+- Do today's readers survive a type they don't know?
+- Do we need Kafka for this at all?
