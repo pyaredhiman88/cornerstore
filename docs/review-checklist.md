@@ -31,6 +31,13 @@ Small pull requests, one purpose each. Read in this order.
 - Did an existing test change? If an assertion got weaker, why?
 - Do the tests, the lint and the type check all pass?
 
+## For a background job, ask these too
+- What if it runs twice? Run it twice, and count once.
+- What if it never runs? Who puts it back on the queue?
+- What is in its data? An id, or a copy that goes stale?
+- What does the user see while it waits, and if it fails?
+- Who reads the failed jobs, and how do they find out?
+
 ## 6. Events
 - Is the name something that happened, in the past tense?
 - Is the event saved in the same transaction as the change?

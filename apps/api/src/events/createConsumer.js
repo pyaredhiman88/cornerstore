@@ -1,8 +1,8 @@
 import client from "prom-client";
 import { kafka, TOPIC } from "./kafka.js";
-import { orderEvent } from "./orderEvents.js";
+import { once, readEvent } from "./readers.js";
+import { local } from "./withoutKafka.js";
 import { logger } from "../logger.js";
-import { prisma } from "../db.js";
 import { startMetrics } from "../metrics.js";
 import { config } from "../config.js";
 
@@ -19,6 +19,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 // onFailure: what to do with an event that still fails after its retries. "dlq": set it aside and carry on (each event
 // stands alone). "stop": block the partition and let the alarm wake a person (order matters more than progress).
 export async function createConsumer(groupId, handlers, { idempotent = false, onFailure = "dlq", retries = 3 } = {}) {
+    // a store without Kafka: this reader works inside the API (withoutKafka.js)
+    if (local.on) return void local.readers.set(groupId, { handlers, idempotent, onFailure });
     if (!kafka) {
         logger.fatal("KAFKA_BROKERS is not set: there is nothing to read");
         process.exit(1);
@@ -44,12 +46,12 @@ export async function createConsumer(groupId, handlers, { idempotent = false, on
             // Kind one: the event itself is bad. It will never work, however often we try: set it aside at once
             let event;
             try {
-                event = orderEvent.parse(JSON.parse(message.value.toString()));
+                event = readEvent(message.value.toString(), handlers);
             } catch (err) {
                 return setAside(message, partition, err instanceof SyntaxError ? "not JSON" : "not a valid event", err.message);
             }
+            if (!event) return;
             const handle = handlers[event.type];
-            if (!handle) return;
             // Kind two: the world is broken (the database is away). Try again, with a pause: blocking meanwhile is right
             for (let attempt = 1; ; attempt++) {
                 try {
@@ -86,18 +88,4 @@ export async function createConsumer(groupId, handlers, { idempotent = false, on
         });
     }
     return consumer;
-}
-
-// The record and the work in one transaction. P2002: the unique key said we've seen this event: roll back, do nothing
-async function once(consumer, event, handle) {
-    try {
-        await prisma.$transaction(async tx => {
-            await tx.processedEvent.create({ data: { consumer, eventId: event.id } });
-            await handle(event, tx);
-        });
-        return true;
-    } catch (err) {
-        if (err.code === "P2002") return false;
-        throw err;
-    }
 }

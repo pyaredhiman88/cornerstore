@@ -1,7 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // The doorman needs the shared Redis. The other test files run without one; this one gets its own database number
-vi.hoisted(() => { process.env.REDIS_STATE_URL = "redis://localhost:6409/7"; });
+// of the test Redis. Without a test Redis, it's skipped
+vi.hoisted(() => {
+    const url = process.env.REDIS_STATE_URL ?? process.env.REDIS_CACHE_URL;
+    if (url) process.env.REDIS_STATE_URL = new URL("/7", url).href;
+});
 
 const { prisma } = await import("../src/db.js");
 const { stateRedis } = await import("../src/lib/redis.js");
@@ -28,7 +32,7 @@ beforeEach(async () => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-describe("the sale gate", () => {
+describe.skipIf(!stateRedis)("the sale gate", () => {
     it("lets in as many as there are places, and tells the next one sold out before the database", async () => {
         await openSale(SNEAKERS, 1);
         const maya = await loginAs("maya@example.com"), sam = await loginAs("sam@example.com");

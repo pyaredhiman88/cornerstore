@@ -2,6 +2,7 @@ import { useState } from "react";
 import Button from "./ui/Button";
 import { api } from "../lib/api";
 import { formatPrice } from "../lib/format";
+import { suggestedRefund } from "../lib/refundAmount";
 
 // What was paid, what's gone back, what's left. The admin picks lines or types an amount, and must give a reason.
 // The server checks it all again: this form only asks.
@@ -19,11 +20,7 @@ function RefundPanel({ order, onDone }) {
     function pick(line, quantity) {
         const next = { ...picked, [line.productId]: quantity };
         setPicked(next);
-        // the price of each line coming back, plus the tax that was charged on it
-        const cents = order.lines.reduce((sum, l) => {
-            const q = next[l.productId] ?? 0;
-            return sum + q * l.price + Math.round((l.tax * q) / l.quantity);
-        }, 0);
+        const cents = suggestedRefund(order, next);
         setDollars(cents ? (Math.min(cents, left) / 100).toFixed(2) : "");
     }
 
@@ -50,6 +47,8 @@ function RefundPanel({ order, onDone }) {
             setKey(crypto.randomUUID()); // a new refund from here on gets a new key
         } catch (err) {
             setMessage(err.message);
+            // a clear no is final: the next try is a new refund. With no clear answer the key stays, so trying again is safe
+            if (err.code === "REFUND_FAILED") setKey(crypto.randomUUID());
         } finally {
             setBusy(false);
         }
