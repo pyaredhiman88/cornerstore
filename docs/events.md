@@ -8,6 +8,11 @@ The key is the order's id, so one order's events stay in order.
 Events are never sent straight to Kafka. Each is written to the `outbox` table in the same transaction as the change it
 describes, and the relay (`src/relay.js`, exactly one copy) sends it on and marks it. A crash can repeat an event, never lose one.
 
+Without `KAFKA_BROKERS` (a laptop running the API alone, or a server with no room for Kafka) the API reads the outbox itself, once a
+second, and runs the same readers in its own process (`src/events/withoutKafka.js`). Turning Kafka on later needs no change to them.
+
+A reader skips a type it has no handler for, one it has never heard of included: a new event type never disturbs the old readers.
+
 Rules for changing an event: adding an optional field is safe. Removing a field, renaming one or changing what one means is
 a new version, published beside the old one until every reader has moved.
 
@@ -26,5 +31,5 @@ Each reader is its own program and its own consumer group, so each gets every ev
 | Group | File | Does | Twice? |
 |---|---|---|---|
 | catalogue-sync | `src/consumers/catalogueSync.js` | clears cached product pages, queues search updates, tells watching screens; gives a cancelled sale item's place back | harmless |
-| sales-stats | `src/consumers/salesStats.js` | adds paid lines to `product_sales_daily` (the dashboard's best sellers) | not yet safe: it adds |
+| sales-stats | `src/consumers/salesStats.js` | adds paid lines to `product_sales_daily` (the dashboard's best sellers) | harmless: the event id is saved in `processed_events`, in the same transaction |
 | order-emails | `src/consumers/orderEmails.js` | hands the confirmation email to the email queue | harmless: the job id and sent_at |

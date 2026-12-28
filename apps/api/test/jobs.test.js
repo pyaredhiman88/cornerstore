@@ -4,7 +4,7 @@ import Stripe from "stripe";
 import { UnrecoverableError } from "bullmq";
 
 // These tests use a real queue: the test Redis, the same one the cache tests use. Set before the app loads its settings.
-process.env.REDIS_JOBS_URL ??= process.env.REDIS_CACHE_URL;
+if (process.env.REDIS_CACHE_URL) process.env.REDIS_JOBS_URL ??= process.env.REDIS_CACHE_URL;
 const { app } = await import("../src/app.js");
 const { prisma } = await import("../src/db.js");
 const { queue, closeQueues } = await import("../src/queues/queue.js");
@@ -135,11 +135,11 @@ describe.skipIf(!process.env.REDIS_JOBS_URL)("the email queue", () => {
         expect(api.body.queues.map(q => q.name).sort()).toEqual(["email", "images", "maintenance", "payments", "search"]);
     });
 
-    it("three workers starting means five schedules, not fifteen", async () => {
+    it("three workers starting means six schedules, not eighteen", async () => {
         const { startSchedules } = await import("../src/queues/schedules.js");
         await queue("maintenance").obliterate({ force: true });
         await Promise.all([startSchedules(), startSchedules(), startSchedules()]);
-        expect(await queue("maintenance").getJobSchedulersCount()).toBe(5);
+        expect(await queue("maintenance").getJobSchedulersCount()).toBe(6);
     });
 
     it("an event whose job was lost is queued again, and only an old one", async () => {

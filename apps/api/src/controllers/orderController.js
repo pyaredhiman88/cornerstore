@@ -1,4 +1,4 @@
-import { listMyOrders, getMyOrder, placeOrder, cancelOrder, exportMyOrdersCsv } from "../services/orderService.js";
+import { listMyOrders, getMyOrder, placeOrder, cancelMyOrder, exportMyOrdersCsv } from "../services/orderService.js";
 import { startPayment } from "../services/paymentService.js";
 import { idSchema } from "../schemas/productSchemas.js";
 import { HttpError } from "../lib/HttpError.js";
@@ -38,7 +38,7 @@ export async function getOne(req, res) {
 export async function cancel(req, res) {
     const id = idSchema.safeParse(req.params.id);
     if (!id.success) throw new HttpError("Order id must be a number", 400, "INVALID_ID");
-    res.json(await cancelOrder(req.user.id, id.data));
+    res.json(await cancelMyOrder(req.user.id, id.data));
 }
 
 // Server-sent events: one response that stays open, and a few lines written down it whenever this order changes

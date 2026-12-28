@@ -8,6 +8,8 @@ export const SCHEDULES = [
     ["run deletions", { pattern: "45 * * * *" }],
     // Stripe events stored but never finished
     ["requeue stuck events", { every: 5 * 60 * 1000 }],
+    // refunds Stripe never answered about
+    ["retry refunds", { every: 5 * 60 * 1000 }],
     // the outbox only needs a row until it's sent; a week later it can go
     ["clear sent outbox", { pattern: "30 3 * * *" }]
 ];

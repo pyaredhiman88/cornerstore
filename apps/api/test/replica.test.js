@@ -3,7 +3,7 @@ import { afterAll, describe, expect, it } from "vitest";
 // A real replica is hard to have in a test, so the test is about the rule. The "replica" is the test database through a second
 // pool, and the marks live in the test Redis. Set before the app loads its settings.
 process.env.READ_DATABASE_URL ??= process.env.DATABASE_URL;
-process.env.REDIS_STATE_URL ??= process.env.REDIS_CACHE_URL;
+if (process.env.REDIS_CACHE_URL) process.env.REDIS_STATE_URL ??= process.env.REDIS_CACHE_URL;
 const { prisma, prismaRead, readPool } = await import("../src/db.js");
 const { readerFor, markChanged } = await import("../src/lib/replica.js");
 const { stateRedis } = await import("../src/lib/redis.js");
