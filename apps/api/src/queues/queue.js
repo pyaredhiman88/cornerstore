@@ -1,6 +1,7 @@
 import { Queue } from "bullmq";
 import { connection } from "./connection.js";
 import { logger } from "../logger.js";
+import { telemetry } from "./telemetry.js";
 
 // How hard each queue tries. The gap doubles each time (delay × 2, × 4 ...), and jitter makes each wait a little shorter at
 // random, so jobs that failed together don't all come back together. The number comes from how long the work stays useful.
@@ -10,6 +11,8 @@ export const retries = {
     images: { attempts: 3, backoff: { type: "exponential", delay: 10000, jitter: 0.5 } },
     // money: keep trying for about eleven hours (10 s, 20 s ... the last wait almost six hours). The stored event is never lost meanwhile
     payments: { attempts: 13, backoff: { type: "exponential", delay: 10000, jitter: 0.5 } },
+    // a search document a little late is fine; a few tries over about a minute, then a person looks (or the next rebuild fixes it)
+    search: { attempts: 5, backoff: { type: "exponential", delay: 2000, jitter: 0.5 } },
     // a chore that fails isn't retried: its next run comes round anyway
     maintenance: { attempts: 1 }
 };
@@ -20,6 +23,7 @@ export function queue(name) {
     if (!queues.has(name)) {
         queues.set(name, new Queue(name, {
             connection,
+            telemetry,
             defaultJobOptions: {
                 ...retries[name],
                 // finished jobs: a day, for debugging. Failed ones: two weeks, because a person has to look at them

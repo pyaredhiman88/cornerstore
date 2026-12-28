@@ -528,8 +528,9 @@ model Consent {
 }
 
 // One thing that happened in the shop: no user, no IP address, no cookie. Counts, never profiles.
+// Partitioned by day (migration 20261222120000_partition_events, written by hand): the key is the id and the time together
 model Event {
-  id        Int      @id @default(autoincrement())
+  id        Int      @default(autoincrement())
   kind      String
   page      String?
   productId Int?     @map("product_id")
@@ -539,6 +540,7 @@ model Event {
   visitor   String?
   at        DateTime @default(now()) @db.Timestamptz(6)
 
+  @@id([id, at])
   @@index([kind, at])
   @@map("events")
 }

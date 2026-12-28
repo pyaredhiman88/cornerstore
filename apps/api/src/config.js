@@ -11,6 +11,8 @@ const envSchema = z.object({
     CORS_ORIGIN: z.url(),
     NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
     DATABASE_URL: z.url(),
+    // a read replica: a copy that answers questions only. Left out: every read goes to DATABASE_URL, as before
+    READ_DATABASE_URL: z.url().optional(),
     // how many connections this copy of the API keeps open to the database
     DB_POOL_SIZE: z.coerce.number().int().min(1).max(50).default(10),
     // the cache: copies of catalogue answers. Left out: every answer comes from the database
@@ -19,11 +21,16 @@ const envSchema = z.object({
     REDIS_STATE_URL: z.url().optional(),
     // where background jobs wait: a Redis that never throws anything away. Left out: each job runs at once, inside the request
     REDIS_JOBS_URL: z.url().optional(),
+    // the search engine. Left out: search runs in PostgreSQL, as it did before
+    OPENSEARCH_URL: z.url().optional(),
     JWT_SECRET: z.string().min(32, "JWT_SECRET must be at least 32 characters"),
     // a secret key (sk_) or a restricted key (rk_), test or live
     STRIPE_SECRET_KEY: z.string().regex(/^(sk|rk)_(test|live)_/, "STRIPE_SECRET_KEY must be an sk_ or rk_ key, test_ or live_"),
     // said on purpose: which kind of money this server takes
     PAYMENTS_MODE: z.enum(["test", "live"]).default("test"),
+    // practice and load tests only: Stripe's own stand-in server (stripe-mock), so a crowd of pretend customers never
+    // calls the real Stripe. Never set in the real shop
+    STRIPE_API_URL: z.url().optional(),
     STRIPE_WEBHOOK_SECRET: z.string().startsWith("whsec_", "STRIPE_WEBHOOK_SECRET must start with whsec_"),
     GOOGLE_CLIENT_ID: z.string().endsWith(".apps.googleusercontent.com"),
     GOOGLE_CLIENT_SECRET: z.string().min(1),
@@ -73,5 +80,10 @@ if (keyMode !== config.PAYMENTS_MODE) {
 }
 if (keyMode === "live" && config.NODE_ENV !== "production") {
     console.error("A live Stripe key outside production. Refusing to start: real cards would be charged.");
+    process.exit(1);
+}
+// the stand-in takes any key and charges nothing: with a live key, the shop would think it's taking money and isn't
+if (config.STRIPE_API_URL && keyMode === "live") {
+    console.error("STRIPE_API_URL is set with a live Stripe key. Refusing to start: no real payment would be taken.");
     process.exit(1);
 }

@@ -1,0 +1,11 @@
+# One steady name for every healthy API pod: inside the cluster, "api" on port 3000 reaches one of them
+apiVersion: v1
+kind: Service
+metadata:
+  name: api
+spec:
+  selector:
+    app: api
+  ports:
+    - port: 3000
+      targetPort: 3000

@@ -279,7 +279,7 @@
     {
       "id": 7,
       "type": "timeseries",
-      "title": "Saturation: how busy the database is",
+      "title": "Saturation: how busy each database is",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -315,7 +315,7 @@
         {
           "refId": "A",
           "expr": "rate(pg_stat_database_active_time_seconds_total{datname=\"cornerstore\"}[30s])",
-          "legendFormat": "queries running at once, on average"
+          "legendFormat": "{{job}}"
         }
       ]
     },
@@ -528,6 +528,54 @@
           "refId": "A",
           "expr": "max by (queue) (jobs_failed)",
           "legendFormat": "{{queue}}"
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "type": "timeseries",
+      "title": "Replica: how far behind it is (seconds)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 48,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "showPoints": "never"
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(replica_lag_seconds)",
+          "legendFormat": "lag"
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (reason) (rate(replica_reads_sent_to_primary_total[30s]))",
+          "legendFormat": "reads sent to the primary: {{reason}}"
         }
       ]
     }

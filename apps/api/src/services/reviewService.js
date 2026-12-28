@@ -1,4 +1,5 @@
 import { prisma } from "../db.js";
+import { readerFor, markChanged } from "../lib/replica.js";
 import { HttpError } from "../lib/HttpError.js";
 import { decodeCursor, cutPage } from "../lib/pagination.js";
 import { storeReviewPhoto } from "./imageService.js";
@@ -29,7 +30,7 @@ export async function reviewPage(productId, { cursor, limit }) {
             { createdAt: after.createdAt, id: { lt: after.id } }
         ];
     }
-    const rows = await prisma.review.findMany({
+    const rows = await (await readerFor(`product:${productId}`)).review.findMany({
         where, include: { user: { select: { name: true } } },
         orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: limit + 1
     });
@@ -45,6 +46,8 @@ export async function addReview(productId, { userId, rating, body, file }) {
         const review = await prisma.review.create({
             data: { productId, userId, rating, body, photo: photo?.path }, include: { user: true }
         });
+        // the reviewer's page reloads at once: their review must be on it
+        await markChanged(`product:${productId}`);
         return toPublicReview(review);
     } catch (err) {
         await photo?.remove();
@@ -56,7 +59,7 @@ export async function addReview(productId, { userId, rating, body, file }) {
 
 // How many reviews a product has and their average rating (null when there are none)
 export async function reviewSummary(productId) {
-    const { _count, _avg } = await prisma.review.aggregate({
+    const { _count, _avg } = await (await readerFor(`product:${productId}`)).review.aggregate({
         where: { productId }, _count: { _all: true }, _avg: { rating: true }
     });
     const average = _avg.rating === null ? null : Math.round(_avg.rating * 10) / 10;

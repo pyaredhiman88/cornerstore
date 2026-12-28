@@ -1,0 +1,34 @@
+# Who hears about it: pages go to whoever is on call, tickets to the team's inbox (in practice, Mailpit)
+apiVersion: 1
+contactPoints:
+- orgId: 1
+  name: on call
+  receivers:
+  - uid: on-call
+    type: email
+    settings:
+      addresses: on-call@cornerstore.example
+      singleEmail: true
+- orgId: 1
+  name: team inbox
+  receivers:
+  - uid: team-inbox
+    type: email
+    settings:
+      addresses: team@cornerstore.example
+      singleEmail: true
+policies:
+- orgId: 1
+  receiver: team inbox
+  group_by:
+  - alertname
+  group_wait: 5m
+  repeat_interval: 24h
+  routes:
+  - receiver: on call
+    object_matchers:
+    - - severity
+      - '='
+      - page
+    group_wait: 30s
+    repeat_interval: 1h

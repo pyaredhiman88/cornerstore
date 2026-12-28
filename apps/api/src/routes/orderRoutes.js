@@ -2,6 +2,7 @@ import express from "express";
 import { idempotent } from "../middleware/idempotency.js";
 import { list, getOne, place, pay, cancel, streamEvents, exportCsv } from "../controllers/orderController.js";
 import { requireUser } from "../middleware/requireUser.js";
+import { saleDoor } from "../middleware/saleDoor.js";
 import { validate } from "../middleware/validate.js";
 import { exportLimit } from "../middleware/rateLimits.js";
 import { idSchema } from "../schemas/productSchemas.js";
@@ -17,7 +18,8 @@ orderRouter.get("/", requireUser, validate(orderListSchema, "query"), list);
 orderRouter.get("/export.csv", requireUser, exportLimit, exportCsv);
 orderRouter.get("/:id", requireUser, getOne);
 orderRouter.get("/:id/events", requireUser, streamEvents);
-orderRouter.post("/", requireUser, validate(placeOrderSchema), idempotent, place);
+// saleDoor before everything that costs: in a flash sale, the losers are turned away there
+orderRouter.post("/", requireUser, saleDoor, validate(placeOrderSchema), idempotent, place);
 orderRouter.post("/:id/pay", requireUser, pay);
 orderRouter.post("/:id/cancel", requireUser, cancel);
 

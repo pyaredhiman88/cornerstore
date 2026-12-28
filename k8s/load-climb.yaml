@@ -1,0 +1,24 @@
+# The climbing crowd, run as a one-off Job inside the cluster: it asks the Service, which spreads requests over every pod.
+# kubectl create configmap load-scripts --from-file=../load/climb.js   (once), then kubectl apply -f load-climb.yaml
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: load-climb
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: k6
+          image: grafana/k6:2.4.0
+          args: ["run", "-q", "/scripts/climb.js"]
+          env:
+            - { name: SHOP, value: "http://api:3000" }
+            - { name: USERS, value: "1200" }
+            - { name: PAUSE, value: "0.5" }
+          volumeMounts:
+            - { name: scripts, mountPath: /scripts }
+      volumes:
+        - name: scripts
+          configMap: { name: load-scripts }

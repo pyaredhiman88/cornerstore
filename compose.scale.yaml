@@ -11,7 +11,8 @@ services:
       POSTGRES_PASSWORD: practice
       POSTGRES_DB: cornerstore
     ports: ["127.0.0.1:5440:5432"]
-    volumes: [scale-db:/var/lib/postgresql]
+    # the second script runs once, when the data folder is new: a user that may copy the log (for the replica below)
+    volumes: [scale-db:/var/lib/postgresql, "./ops/replication/primary.sh:/docker-entrypoint-initdb.d/replication.sh:ro"]
     cpus: 1
     mem_limit: 1g
     shm_size: 256m
@@ -20,12 +21,86 @@ services:
       interval: 2s
       retries: 30
 
+  # a read replica: a second PostgreSQL that copies the primary once, then replays its log forever. Reads only
+  db-replica:
+    image: postgres:18
+    user: postgres
+    entrypoint: ["sh", "/replica.sh"]
+    environment:
+      PGDATA: /var/lib/postgresql/18/docker
+    ports: ["127.0.0.1:5441:5432"]
+    volumes: [scale-replica:/var/lib/postgresql, "./ops/replication/replica.sh:/replica.sh:ro"]
+    cpus: 1
+    mem_limit: 1g
+    shm_size: 256m
+    depends_on:
+      db: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cornerstore"]
+      interval: 2s
+      retries: 60
+
+  # the search engine: a copy of the catalogue made for searching (src/search). PostgreSQL stays the truth
+  opensearch:
+    image: opensearchproject/opensearch:3.10.1
+    environment:
+      discovery.type: single-node
+      # FOR A LAPTOP ONLY: no password, no TLS. In production it has both, and only the API can reach it
+      DISABLE_SECURITY_PLUGIN: "true"
+      DISABLE_INSTALL_DEMO_CONFIG: "true"
+      # a document sent before the index exists is an error, not a new index with guessed field types
+      action.auto_create_index: "false"
+      OPENSEARCH_JAVA_OPTS: "-Xms768m -Xmx768m"
+    ports: ["127.0.0.1:9200:9200"]
+    volumes: [scale-search:/usr/share/opensearch/data]
+    deploy: { resources: { limits: { cpus: "1", memory: 1536m } } }
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs localhost:9200/_cluster/health?wait_for_status=yellow&timeout=2s || exit 1"]
+      interval: 5s
+      retries: 30
+
+  # a stand-in for Stripe (practice only): answers the calls the shop makes and takes no money, so pretend crowds can
+  # check out. DELAY_MS slows it down, to see a slow outside service
+  stripe-standin:
+    image: node:26-alpine
+    command: ["node", "/standin/server.js"]
+    volumes: ["./load/stripe-standin:/standin:ro"]
+    environment:
+      DELAY_MS: ${STRIPE_DELAY_MS:-0}
+
+  # where traces go, and a page to look at them: http://localhost:16686. OTLP in on 4318 (HTTP)
+  jaeger:
+    image: jaegertracing/jaeger:2.23.0
+    ports: ["127.0.0.1:16686:16686"]
+
+  # the switchboard between our servers and both databases: many connections in, twenty real ones out (ops/pgbouncer)
+  pgbouncer:
+    image: edoburu/pgbouncer:v1.26.2-p0
+    ports: ["127.0.0.1:6432:6432"]
+    # one open file per connection: 1,000 clients need more than the usual 1,024
+    ulimits: { nofile: 4096 }
+    volumes: ["./ops/pgbouncer/pgbouncer.ini:/etc/pgbouncer/pgbouncer.ini:ro", "./ops/pgbouncer/userlist.txt:/etc/pgbouncer/userlist.txt:ro"]
+    depends_on:
+      db: { condition: service_healthy }
+      db-replica: { condition: service_healthy }
+
   api:
     build: { context: ./apps, dockerfile: api/Dockerfile }
     env_file: load/practice.env
     environment:
-      DATABASE_URL: postgresql://cornerstore:practice@db:5432/cornerstore
+      # through the switchboard: PgBouncer shares a few real connections among every copy
+      DATABASE_URL: postgresql://cornerstore:practice@pgbouncer:6432/cornerstore
+      # reads that may be a moment old go to the replica, through the switchboard too
+      READ_DATABASE_URL: postgresql://cornerstore:practice@pgbouncer:6432/cornerstore_read
+      # and migrations straight to PostgreSQL
+      DIRECT_DATABASE_URL: postgresql://cornerstore:practice@db:5432/cornerstore
       DB_POOL_SIZE: "4"
+      OPENSEARCH_URL: http://opensearch:9200
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+      OTEL_SERVICE_NAME: cornerstore-api
+      # every trace while practising; a busy shop keeps a sample (load runs: OTEL_TRACES_SAMPLER_ARG=0.01, one in a hundred)
+      OTEL_TRACES_SAMPLER: parentbased_traceidratio
+      OTEL_TRACES_SAMPLER_ARG: ${OTEL_TRACES_SAMPLER_ARG:-1}
       # two proxies in front: the crowd, pretending to be many visitors, and nginx
       TRUST_PROXY: "2"
       REDIS_CACHE_URL: redis://redis-cache:6379
@@ -48,11 +123,20 @@ services:
     build: { context: ./apps, dockerfile: api/Dockerfile }
     # migrations first, like the API: a worker that starts first would run jobs against yesterday's tables.
     # Two copies migrating at once is safe: Prisma takes a lock in the database, and the second finds nothing to do
-    command: ["sh", "-c", "npx prisma migrate deploy --config prisma7.config.ts && exec node src/worker.js"]
+    command: ["sh", "-c", "npx prisma migrate deploy --config prisma7.config.ts && exec node --import ./src/tracing.js src/worker.js"]
     env_file: load/practice.env
     environment:
-      DATABASE_URL: postgresql://cornerstore:practice@db:5432/cornerstore
+      DATABASE_URL: postgresql://cornerstore:practice@pgbouncer:6432/cornerstore
+      DIRECT_DATABASE_URL: postgresql://cornerstore:practice@db:5432/cornerstore
       DB_POOL_SIZE: "4"
+      OPENSEARCH_URL: http://opensearch:9200
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+      OTEL_SERVICE_NAME: cornerstore-worker
+      # every trace while practising; a busy shop keeps a sample (load runs: OTEL_TRACES_SAMPLER_ARG=0.01, one in a hundred)
+      OTEL_TRACES_SAMPLER: parentbased_traceidratio
+      OTEL_TRACES_SAMPLER_ARG: ${OTEL_TRACES_SAMPLER_ARG:-1}
+      # the worker changes products too (stock after a payment, search updates): it must be able to clear their cached copies
+      REDIS_CACHE_URL: redis://redis-cache:6379
       REDIS_STATE_URL: redis://redis-state:6379
       REDIS_JOBS_URL: redis://redis-state:6379
       SMTP_URL: smtp://mailpit:1025
@@ -115,6 +199,14 @@ services:
     depends_on:
       db: { condition: service_healthy }
 
+  # the same, for the replica
+  db-replica-metrics:
+    image: prometheuscommunity/postgres-exporter:v0.21.1
+    environment:
+      DATA_SOURCE_NAME: postgresql://cornerstore:practice@db-replica:5432/cornerstore?sslmode=disable
+    depends_on:
+      db-replica: { condition: service_healthy }
+
   # visits every metrics page, every five seconds, and keeps what it reads
   prometheus:
     image: prom/prometheus:v3.17.0
@@ -130,6 +222,13 @@ services:
       GF_AUTH_DISABLE_LOGIN_FORM: "true"
       GF_ANALYTICS_REPORTING_ENABLED: "false"
       GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      # alarms are sent as email: in practice, to Mailpit (http://localhost:8025)
+      GF_SMTP_ENABLED: "true"
+      GF_SMTP_HOST: mailpit:1025
+      GF_SMTP_FROM_ADDRESS: alerts@cornerstore.example
+      GF_SMTP_FROM_NAME: Cornerstore alerts
+      # the address in the emails' links: the one you open Grafana at
+      GF_SERVER_ROOT_URL: http://localhost:3003
     ports: ["127.0.0.1:3003:3000"]
     volumes:
       - ./ops/grafana/provisioning:/etc/grafana/provisioning:ro
@@ -139,4 +238,6 @@ volumes:
   scale-uploads:
   scale-private:
   scale-db:
+  scale-replica:
+  scale-search:
   scale-state:

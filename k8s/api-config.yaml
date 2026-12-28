@@ -1,0 +1,18 @@
+# The API's ordinary settings. Nothing private here: this file goes in Git.
+# host.docker.internal: the computer Kubernetes runs on (Docker Desktop's name for it), where compose.scale.yaml's
+# databases, Redis and OpenSearch publish their ports.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: api-config
+data:
+  NODE_ENV: production
+  TRUST_PROXY: "1"
+  DB_POOL_SIZE: "4"
+  CORS_ORIGIN: http://localhost:5173
+  STOREFRONT_URL: http://localhost:3001
+  REDIS_CACHE_URL: redis://host.docker.internal:6380
+  REDIS_STATE_URL: redis://host.docker.internal:6381
+  REDIS_JOBS_URL: redis://host.docker.internal:6381
+  OPENSEARCH_URL: http://host.docker.internal:9200
+  SMTP_URL: smtp://host.docker.internal:1025

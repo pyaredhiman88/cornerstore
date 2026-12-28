@@ -1,0 +1,233 @@
+# The store's alarms, kept in Git like everything else. Two kinds:
+#   page:   a customer is hurt right now, and a person must act now, at any hour
+#   ticket: a real problem that can wait for working hours
+apiVersion: 1
+groups:
+- orgId: 1
+  name: store
+  folder: Store alerts
+  interval: 1m
+  rules:
+  - uid: budget-fast
+    title: Error budget burning fast
+    condition: ALERT
+    data:
+    - refId: LONG
+      relativeTimeRange:
+        from: 3600
+        to: 0
+      datasourceUid: prometheus
+      model:
+        refId: LONG
+        expr: sum(rate(http_request_duration_seconds_count{job="api",status=~"5.."}[1h])) / sum(rate(http_request_duration_seconds_count{job="api"}[1h]))
+        instant: true
+    - refId: SHORT
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: prometheus
+      model:
+        refId: SHORT
+        expr: sum(rate(http_request_duration_seconds_count{job="api",status=~"5.."}[5m])) / sum(rate(http_request_duration_seconds_count{job="api"}[5m]))
+        instant: true
+    - refId: ALERT
+      datasourceUid: __expr__
+      model:
+        refId: ALERT
+        type: math
+        expression: $LONG > 14.4 * 0.001 && $SHORT > 14.4 * 0.001
+    noDataState: OK
+    execErrState: Error
+    for: 2m
+    labels:
+      severity: page
+    annotations:
+      summary: 'Failing 14.4 times faster than the budget allows: 2 % of the month''s budget an hour, all of it in about two days'
+      runbook_url: docs/runbooks.md#error-budget
+    isPaused: false
+  - uid: budget-slow
+    title: Error budget burning slowly
+    condition: ALERT
+    data:
+    - refId: LONG
+      relativeTimeRange:
+        from: 259200
+        to: 0
+      datasourceUid: prometheus
+      model:
+        refId: LONG
+        expr: sum(rate(http_request_duration_seconds_count{job="api",status=~"5.."}[3d])) / sum(rate(http_request_duration_seconds_count{job="api"}[3d]))
+        instant: true
+    - refId: SHORT
+      relativeTimeRange:
+        from: 21600
+        to: 0
+      datasourceUid: prometheus
+      model:
+        refId: SHORT
+        expr: sum(rate(http_request_duration_seconds_count{job="api",status=~"5.."}[6h])) / sum(rate(http_request_duration_seconds_count{job="api"}[6h]))
+        instant: true
+    - refId: ALERT
+      datasourceUid: __expr__
+      model:
+        refId: ALERT
+        type: math
+        expression: $LONG > 0.001 && $SHORT > 0.001
+    noDataState: OK
+    execErrState: Error
+    for: 1h
+    labels:
+      severity: ticket
+    annotations:
+      summary: 'Failing faster than the budget allows over three days: 10 % of the month''s budget gone'
+      runbook_url: docs/runbooks.md#error-budget
+    isPaused: false
+  - uid: pages-slow
+    title: Fewer than 95 % of requests answered within half a second
+    condition: ALERT
+    data:
+    - refId: SLOW
+      relativeTimeRange:
+        from: 3600
+        to: 0
+      datasourceUid: prometheus
+      model:
+        refId: SLOW
+        expr: 1 - sum(rate(http_request_duration_seconds_bucket{job="api",le="0.5"}[1h])) / sum(rate(http_request_duration_seconds_count{job="api"}[1h]))
+        instant: true
+    - refId: ALERT
+      datasourceUid: __expr__
+      model:
+        refId: ALERT
+        type: math
+        expression: $SLOW > 0.05
+    noDataState: OK
+    execErrState: Error
+    for: 15m
+    labels:
+      severity: ticket
+    annotations:
+      summary: More than 5 % of requests took longer than 0.5 s over the last hour
+      runbook_url: docs/runbooks.md#slow
+    isPaused: false
+  - uid: queue-stuck
+    title: Jobs waiting and nobody doing them
+    condition: ALERT
+    data:
+    - refId: OLDEST
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: prometheus
+      model:
+        refId: OLDEST
+        expr: max(jobs_oldest_waiting_seconds)
+        instant: true
+    - refId: ALERT
+      datasourceUid: __expr__
+      model:
+        refId: ALERT
+        type: math
+        expression: $OLDEST > 600
+    noDataState: OK
+    execErrState: Error
+    for: 5m
+    labels:
+      severity: page
+    annotations:
+      summary: 'A job has waited more than ten minutes: emails, payments or search updates aren''t happening'
+      runbook_url: docs/runbooks.md#queue
+    isPaused: false
+  - uid: replica-behind
+    title: The replica is far behind
+    condition: ALERT
+    data:
+    - refId: LAG
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: prometheus
+      model:
+        refId: LAG
+        expr: max(replica_lag_seconds)
+        instant: true
+    - refId: ALERT
+      datasourceUid: __expr__
+      model:
+        refId: ALERT
+        type: math
+        expression: $LAG > 30
+    noDataState: OK
+    execErrState: Error
+    for: 10m
+    labels:
+      severity: ticket
+    annotations:
+      summary: The replica is more than 30 s behind; reads are going to the primary instead
+      runbook_url: docs/runbooks.md#replica
+    isPaused: false
+  - uid: event-days
+    title: Event partitions running out
+    condition: ALERT
+    data:
+    - refId: AHEAD
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: prometheus
+      model:
+        refId: AHEAD
+        expr: min(event_partition_days_ahead)
+        instant: true
+    - refId: STRAY
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: prometheus
+      model:
+        refId: STRAY
+        expr: max(events_in_default_partition)
+        instant: true
+    - refId: ALERT
+      datasourceUid: __expr__
+      model:
+        refId: ALERT
+        type: math
+        expression: $AHEAD < 7 || $STRAY > 0
+    noDataState: OK
+    execErrState: Error
+    for: 1h
+    labels:
+      severity: ticket
+    annotations:
+      summary: Fewer than seven days of event partitions ahead, or events landing in the default partition
+      runbook_url: docs/runbooks.md#events
+    isPaused: false
+  - uid: search-fallback
+    title: Search falling back to the database
+    condition: ALERT
+    data:
+    - refId: FALLBACKS
+      relativeTimeRange:
+        from: 900
+        to: 0
+      datasourceUid: prometheus
+      model:
+        refId: FALLBACKS
+        expr: sum(increase(search_fallbacks_total[15m]))
+        instant: true
+    - refId: ALERT
+      datasourceUid: __expr__
+      model:
+        refId: ALERT
+        type: math
+        expression: $FALLBACKS > 0
+    noDataState: OK
+    execErrState: Error
+    for: 15m
+    labels:
+      severity: ticket
+    annotations:
+      summary: The search engine isn't answering; the database is doing the searching
+      runbook_url: docs/runbooks.md#search
+    isPaused: false

@@ -1,8 +1,15 @@
-import { prisma } from "../db.js";
+import client from "prom-client";
+import { readerFor } from "../lib/replica.js";
+import { search } from "../search/productIndex.js";
+import { searchProducts } from "../search/searchProducts.js";
+import { logger } from "../logger.js";
+
 import { stockLabel } from "../lib/stockLabel.js";
 import { HttpError } from "../lib/HttpError.js";
 import { cached, cachedList, keyFrom } from "../lib/cache.js";
 import { reviewPage, reviewSummary } from "./reviewService.js";
+
+const searchFallbacks = new client.Counter({ name: "search_fallbacks_total", help: "Searches the database answered because the search engine couldn't" });
 
 const SORT_FIELD = { name: "name", price: "priceCents", createdAt: "createdAt" };
 
@@ -28,7 +35,32 @@ export function listProducts(list) {
     return cachedList(`products:${key}`, ONE_MINUTE, () => findProducts(list));
 }
 
-async function findProducts({ filters, sort, page, limit, applied }) {
+// A search goes to the search engine when there is one. It says which products, in what order, with counts beside them;
+// the products themselves come from the database, so a price on screen is never the search engine's older copy.
+// The search engine away: the database search, worse but working. Search is a nice extra, not the till.
+async function findProducts(list) {
+    const { filters, sort, page, limit, applied } = list;
+    if (filters.q && search) {
+        try {
+            const found = await searchProducts({ ...filters, sort, page, limit });
+            const rows = await (await readerFor("catalogue")).product.findMany({
+                where: { id: { in: found.ids }, isActive: true }, include: { category: true }
+            });
+            const byId = new Map(rows.map(p => [p.id, p]));
+            const items = found.ids.filter(id => byId.has(id)).map(id => {
+                const { description, inStock, ...item } = toPublicProduct(byId.get(id));
+                return item;
+            });
+            return { applied, items, total: found.total, page, pages: Math.ceil(found.total / limit), facets: found.facets };
+        } catch (err) {
+            searchFallbacks.inc();
+            logger.warn({ err: err.message }, "search engine unavailable: searching the database instead");
+        }
+    }
+    return findInDatabase(list);
+}
+
+async function findInDatabase({ filters, sort, page, limit, applied }) {
     const where = { isActive: true };
     if (filters.q) where.name = { contains: filters.q, mode: "insensitive" };
     if (filters.category) where.category = { slug: filters.category };
@@ -39,11 +71,12 @@ async function findProducts({ filters, sort, page, limit, applied }) {
     const orderBy = sort ? [{ [SORT_FIELD[sort.field]]: sort.order }, { id: "asc" }]
                          : { id: "asc" };
 
+    const db = await readerFor("catalogue");
     const [products, total] = await Promise.all([
-        prisma.product.findMany({
+        db.product.findMany({
             where, orderBy, skip: (page - 1) * limit, take: limit, include: { category: true }
         }),
-        prisma.product.count({ where })
+        db.product.count({ where })
     ]);
     const items = products.map(p => {
         const { description, inStock, ...item } = toPublicProduct(p);
@@ -54,7 +87,7 @@ async function findProducts({ filters, sort, page, limit, applied }) {
 
 
 export async function getProductBySlug(slug) {
-    const product = await prisma.product.findUnique({ where: { slug }, select: PUBLIC_COLUMNS });
+    const product = await (await readerFor("catalogue")).product.findUnique({ where: { slug }, select: PUBLIC_COLUMNS });
     if (!product || !product.isActive) throw new HttpError("Product not found", 404, "PRODUCT_NOT_FOUND");
     return toPublicProduct(product);
 }
@@ -67,7 +100,7 @@ export async function getProduct(id) {
 }
 
 async function findProduct(id) {
-    const product = await prisma.product.findUnique({ where: { id }, select: PUBLIC_COLUMNS });
+    const product = await (await readerFor(`product:${id}`)).product.findUnique({ where: { id }, select: PUBLIC_COLUMNS });
     return product?.isActive ? toPublicProduct(product) : {};
 }
 

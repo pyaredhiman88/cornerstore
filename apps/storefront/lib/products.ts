@@ -94,3 +94,23 @@ export async function getCategoryProducts(slug: string, sort: Sort): Promise<Pro
   cacheTag("products", `category-${slug}`, ...data.items.map((p: Product) => `product-${p.id}`));
   return data.items;
 }
+
+export interface SearchResult {
+  items: Product[];
+  total: number;
+  pages: number;
+  // how many matches in each category; empty when the API searched without the search engine
+  categories: { slug: string; count: number }[];
+}
+
+// A customer's search. Not cached here: almost every search is different, and the API keeps its own copies for a minute
+export async function searchProducts(q: string, category: string | undefined, page: number): Promise<SearchResult> {
+  const query = new URLSearchParams({ q, page: String(page), limit: "24" });
+  if (category) query.set("category", category);
+  const response = await fetch(`${API}/products?${query}`);
+  if (!response.ok) throw new Error(`Search: HTTP ${response.status}`);
+  const data = await response.json();
+  if (!Array.isArray(data?.items) || !data.items.every(isProduct)) throw new Error("Search: not a list of products");
+  const categories = Array.isArray(data.facets?.categories) ? data.facets.categories : [];
+  return { items: data.items, total: data.total, pages: data.pages, categories };
+}
