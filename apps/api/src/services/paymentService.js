@@ -63,3 +63,26 @@ export async function startPayment(userId, orderId, mobile = false) {
     });
     return { url: session.url };
 }
+
+// Before an unpaid order is cancelled: close every payment page still open for it.
+// false if the customer finished paying after all: then the order is left alone, and the webhook marks it paid.
+export async function closeCheckout(orderId) {
+    const payments = await prisma.payment.findMany({ where: { orderId, status: "pending" } });
+    for (const p of payments) {
+        const session = await stripe.checkout.sessions.retrieve(p.providerId);
+        if (session.status === "complete") return false;
+        if (session.status === "open") {
+            const closed = await stripe.checkout.sessions.expire(p.providerId).catch(() => null);
+            // it may have completed in the moment between: ask again
+            if (!closed && (await stripe.checkout.sessions.retrieve(p.providerId)).status === "complete") return false;
+        }
+    }
+    return true;
+}
+
+// A person cancelling an unpaid order: its payment page is closed first, or they could still pay for what they cancelled
+export async function closeBeforeCancel(orderId) {
+    if (!(await closeCheckout(orderId))) {
+        throw new HttpError("This order has just been paid, so it can't be cancelled here", 409, "NOT_CANCELLABLE");
+    }
+}

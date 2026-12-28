@@ -7,6 +7,7 @@ import { startSockets } from "./realtime/socket.js";
 import { startNotifications } from "./services/notificationService.js";
 import { startDeletions } from "./services/privacyService.js";
 import { rollUpEvents } from "./services/eventService.js";
+import { retryRefunds } from "./services/refundService.js";
 
 const server = app.listen(config.PORT, () => {
     logger.info(`Server running on http://localhost:${config.PORT}`);
@@ -21,6 +22,8 @@ startNotifications();
 startDeletions();
 // and the events older than 90 days become daily totals
 setInterval(() => rollUpEvents().catch(err => logger.error({ err }, "events roll-up")), 60 * 60 * 1000).unref();
+// and refunds Stripe never answered about are asked again, with the same key
+setInterval(() => retryRefunds().catch(err => logger.error({ err }, "refund retries")), 5 * 60 * 1000).unref();
 
 // Docker asks politely first, with SIGTERM, and pulls the plug ten seconds later. Stop taking requests, finish the ones we
 // have, hand the database its connections back, and leave.

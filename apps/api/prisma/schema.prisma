@@ -454,6 +454,9 @@ model Refund {
   idempotencyKey String   @unique @map("idempotency_key")
   createdBy      Int      @map("created_by")
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  // the steps after the money went back, ticked off one by one: a crash between them is finished by the next try
+  taxReversedAt  DateTime? @map("tax_reversed_at") @db.Timestamptz(6)
+  noticeAt       DateTime? @map("notice_at") @db.Timestamptz(6)
 
   @@index([orderId])
   @@map("refunds")
