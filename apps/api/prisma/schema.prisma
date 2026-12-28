@@ -221,9 +221,13 @@ model Payment {
 
 // Every webhook event we've handled, by Stripe's own id: a repeat is skipped
 model WebhookEvent {
-  id         String   @id
-  type       String
-  receivedAt DateTime @default(now()) @map("received_at") @db.Timestamptz(6)
+  id          String    @id
+  type        String
+  receivedAt  DateTime  @default(now()) @map("received_at") @db.Timestamptz(6)
+  // the event as Stripe sent it, kept so a job can do the work later
+  payload     Json?
+  // empty until the work is done: a row still empty after a few minutes is work that was lost, and gets queued again
+  processedAt DateTime? @map("processed_at") @db.Timestamptz(6)
 
   @@map("webhook_events")
 }
@@ -308,6 +312,9 @@ model ProductImage {
   byUserId   Int       @map("by_user_id")
   createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   replacedAt DateTime? @map("replaced_at") @db.Timestamptz(6)
+  // processing: the sizes are being made in the background. ready: all three exist. failed: they never will
+  status     String    @default("ready")
+  alt        String    @default("")
 
   @@index([productId])
   @@map("product_images")
@@ -557,4 +564,18 @@ model SupportNote {
 
   @@index([userId])
   @@map("support_notes")
+}
+
+// A request a client may send twice (a lost answer, a double tap): the first answer, kept, so a repeat gets it again
+model IdempotencyKey {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @map("user_id")
+  key       String
+  // empty while the first request is still running
+  status    Int?
+  body      Json?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([userId, key])
+  @@map("idempotency_keys")
 }

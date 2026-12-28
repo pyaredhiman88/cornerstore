@@ -6,7 +6,7 @@ import { logger } from "../logger.js";
 import { publish } from "../lib/events.js";
 import { announceStock } from "../lib/stockEvents.js";
 import { issueCreditNote } from "./invoiceService.js";
-import { sendRefundNotice } from "./emailService.js";
+import { enqueueRefundNotice } from "../queues/email.js";
 
 // Money already promised back: refunds that succeeded, and those still on their way
 const counted = { in: ["pending", "succeeded"] };
@@ -208,7 +208,7 @@ export async function settleRefund(r) {
 async function notifyOnce({ id }) {
     const refund = await prisma.refund.findUnique({ where: { id } });
     if (refund.noticeAt) return;
-    await sendRefundNotice(refund);
+    await enqueueRefundNotice(id);
     await prisma.refund.update({ where: { id }, data: { noticeAt: new Date() } });
 }
 

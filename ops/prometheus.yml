@@ -8,6 +8,12 @@ scrape_configs:
       - names: [api]
         type: A
         port: 9464
+  # and every worker copy, the same way
+  - job_name: worker
+    dns_sd_configs:
+      - names: [worker]
+        type: A
+        port: 9465
   - job_name: database
     static_configs:
       - targets: [db-metrics:9187]

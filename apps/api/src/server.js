@@ -7,7 +7,9 @@ import { startSockets } from "./realtime/socket.js";
 import { startNotifications } from "./services/notificationService.js";
 import { startDeletions } from "./services/privacyService.js";
 import { rollUpEvents } from "./services/eventService.js";
+import { connection } from "./queues/connection.js";
 import { retryRefunds } from "./services/refundService.js";
+import { requeueStuckEvents } from "./services/webhookService.js";
 
 const server = app.listen(config.PORT, () => {
     logger.info(`Server running on http://localhost:${config.PORT}`);
@@ -18,12 +20,18 @@ startMetrics();
 startSockets(server);
 // and when an order ships, the customer's phones hear about it
 startNotifications();
-// and once an hour, the account deletions whose waiting period is over
-startDeletions();
-// and the events older than 90 days become daily totals
-setInterval(() => rollUpEvents().catch(err => logger.error({ err }, "events roll-up")), 60 * 60 * 1000).unref();
-// and refunds Stripe never answered about are asked again, with the same key
-setInterval(() => retryRefunds().catch(err => logger.error({ err }, "refund retries")), 5 * 60 * 1000).unref();
+// The regular chores are scheduled jobs now (src/queues/schedules.js), run once for the whole store by a worker.
+// Only a store with no queue (a laptop without Redis, or a small server) keeps them here, in this one copy
+if (!connection) {
+    const every = (minutes, name, chore) =>
+        setInterval(() => chore().catch(err => logger.error({ err }, name)), minutes * 60 * 1000).unref();
+    startDeletions();
+    every(60, "events roll-up", rollUpEvents);
+    // refunds Stripe never answered about are asked again, with the same key
+    every(5, "refund retries", retryRefunds);
+    // Stripe events we stored and answered, whose work then failed: nobody else would try them again
+    every(5, "stuck events", requeueStuckEvents);
+}
 
 // Docker asks politely first, with SIGTERM, and pulls the plug ten seconds later. Stop taking requests, finish the ones we
 // have, hand the database its connections back, and leave.

@@ -20,6 +20,40 @@ const BACKPACK = 3, SNEAKERS = 6;
 const MAYA_ADDRESS = 1, SAM_ADDRESS = 2;
 
 describe("orders", () => {
+    it("an order sent twice with one Idempotency-Key is placed once, and both answers are the same", async () => {
+        const maya = await loginAs("maya@example.com");
+        await maya.put(`/api/v1/cart/items/${SNEAKERS}`).send({ quantity: 1 });
+        const send = () => maya.post("/api/v1/orders").set("Idempotency-Key", "checkout-7f3a").send({ addressId: MAYA_ADDRESS, expectedTotal: 7000 });
+        const first = await send(), second = await send();
+        expect(first.status).toBe(201);
+        expect(second.status).toBe(201);
+        expect(second.body.id).toBe(first.body.id);
+        expect(await prisma.order.count({ where: { userId: 1, status: "pending", items: { some: { productId: SNEAKERS } } } })).toBe(1);
+    });
+
+    it("two racing requests with one key place one order", async () => {
+        const maya = await loginAs("maya@example.com");
+        await maya.put(`/api/v1/cart/items/${SNEAKERS}`).send({ quantity: 1 });
+        const send = () => maya.post("/api/v1/orders").set("Idempotency-Key", "checkout-race").send({ addressId: MAYA_ADDRESS, expectedTotal: 7000 });
+        // who wins depends on timing: the loser gets the winner's answer, or a 409 if the winner hasn't answered yet
+        const answers = (await Promise.all([send(), send()])).map(r => r.status);
+        expect(answers).toContain(201);
+        for (const status of answers) expect([201, 409]).toContain(status);
+        expect(await prisma.order.count({ where: { userId: 1, status: "pending", items: { some: { productId: SNEAKERS } } } })).toBe(1);
+    });
+
+    it("a repeat that arrives while the first is still running is told to wait", async () => {
+        const maya = await loginAs("maya@example.com");
+        await maya.put(`/api/v1/cart/items/${SNEAKERS}`).send({ quantity: 1 });
+        // the first request's row: written, not answered yet
+        await prisma.idempotencyKey.create({ data: { userId: 1, key: "checkout-busy" } });
+        const before = await prisma.order.count();
+        const res = await maya.post("/api/v1/orders").set("Idempotency-Key", "checkout-busy").send({ addressId: MAYA_ADDRESS, expectedTotal: 7000 });
+        expect(res.status).toBe(409);
+        expect(res.body.error.code).toBe("IN_PROGRESS");
+        expect(await prisma.order.count()).toBe(before);
+    });
+
     it("refuses a price sent by the client", async () => {
         const maya = await loginAs("maya@example.com");
         await maya.put(`/api/v1/cart/items/${BACKPACK}`).send({ quantity: 1 });

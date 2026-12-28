@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import Button from "../components/ui/Button";
 import DiscountCodeBox, { type Discount } from "../components/DiscountCodeBox";
@@ -52,12 +52,15 @@ function CheckoutPage() {
         await useCartStore.getState().load();
         await load();
     }
+    // one key per order the customer means to place: the same on every try, a new one when the review changes
+    const orderKey = useMemo(() => (review ? crypto.randomUUID() : ""), [review]);
+
     async function placeOrder() {
         if (!review || addressId === null) return;
         setPlacing(true);
         setNotice("");
         try {
-            setPlaced(await api("/orders", { method: "POST", body: { addressId, expectedTotal: review.total } }));
+            setPlaced(await api("/orders", { method: "POST", body: { addressId, expectedTotal: review.total }, headers: { "Idempotency-Key": orderKey } }));
             useCartStore.getState().clear();
         } catch (err) {
             // sold out, or a changed price: say what happened, and show the fresh state from the server

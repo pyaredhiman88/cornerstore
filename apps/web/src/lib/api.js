@@ -16,13 +16,13 @@ export class ApiError extends Error {
 /**
  * Every request to our API goes through here: the address, the cookie, JSON, and our error shape
  * @param {string} path
- * @param {{ method?: string, body?: unknown }} [options]
+ * @param {{ method?: string, body?: unknown, headers?: Record<string, string> }} [options]
  */
-export async function api(path, { method = "GET", body } = {}) {
+export async function api(path, { method = "GET", body, headers = {} } = {}) {
     const response = await fetch(BASE + path, {
         method,
         credentials: "include",
-        headers: body ? { "Content-Type": "application/json" } : {},
+        headers: body ? { "Content-Type": "application/json", ...headers } : headers,
         body: body ? JSON.stringify(body) : undefined
     });
     if (response.status === 204) return null;

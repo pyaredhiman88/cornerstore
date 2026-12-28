@@ -6,7 +6,6 @@ import { registerSchema, loginSchema, forgotSchema, resetSchema } from "../schem
 import { requestReset, resetPassword } from "../services/resetService.js";
 import { keepAccount } from "../services/privacyService.js";
 import { z } from "zod";
-import { logger } from "../logger.js";
 import { googleRouter } from "./googleRoutes.js";
 import { passkeyRouter } from "./passkeyRoutes.js";
 import { twoStepRouter } from "./twoStepRoutes.js";
@@ -19,9 +18,9 @@ authRouter.post("/login", authLimit, validate(loginSchema), login);
 authRouter.post("/logout", logout);
 authRouter.get("/verify-email", verifyEmail);
 
-// The same answer, at the same speed, whether or not the address has an account: the work happens after we answer
-authRouter.post("/forgot-password", authLimit, validate(forgotSchema), (req, res) => {
-    requestReset(req.valid.email).catch(err => logger.error({ err }, "Password reset request failed"));
+// The same answer, at the same speed, whether or not the address has an account: the email is a job, sent after we answer
+authRouter.post("/forgot-password", authLimit, validate(forgotSchema), async (req, res) => {
+    await requestReset(req.valid.email);
     res.json({ message: "If that address has an account, we've sent a link." });
 });
 authRouter.post("/reset-password", authLimit, validate(resetSchema), async (req, res) => {

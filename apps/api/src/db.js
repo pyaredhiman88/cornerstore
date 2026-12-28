@@ -9,7 +9,10 @@ export const pool = new pg.Pool({
     connectionString: config.DATABASE_URL,
     max: config.DB_POOL_SIZE,
     // nobody waits forever for a free line: after five seconds, an error
-    connectionTimeoutMillis: 5000
+    connectionTimeoutMillis: 5000,
+    // every session in UTC: Prisma's adapter reads times as if the database spoke UTC, so a database set to another zone
+    // (Postgres.app takes the computer's) would shift every date by that zone's offset. This makes it right on any server.
+    options: "-c TimeZone=UTC"
 });
 const adapter = new PrismaPg(pool);
 export const prisma = new PrismaClient({ adapter, log: [{ emit: "event", level: "query" }] });

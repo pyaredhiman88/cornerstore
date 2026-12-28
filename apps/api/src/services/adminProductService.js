@@ -35,7 +35,10 @@ export async function listAdminProducts({ filters, sort, page, limit, applied })
 export async function getAdminProduct(id) {
     const p = await prisma.product.findUnique({ where: { id }, include: { category: true } });
     if (!p) throw new HttpError("Product not found", 404, "PRODUCT_NOT_FOUND");
-    return { ...toAdminProduct(p), description: p.description, imageAlt: p.imageAlt ?? "", categorySlug: p.category?.slug ?? null };
+    // the newest upload's state: "processing" while its sizes are being made, so the admin page knows to wait
+    const newest = await prisma.productImage.findFirst({ where: { productId: id }, orderBy: { id: "desc" }, select: { status: true } });
+    return { ...toAdminProduct(p), description: p.description, imageAlt: p.imageAlt ?? "", categorySlug: p.category?.slug ?? null,
+        imageStatus: newest?.status ?? "ready" };
 }
 
 // The form sends a category's slug; the table stores its id. A category that's gone is a clear 400.

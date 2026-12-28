@@ -30,12 +30,45 @@ services:
       TRUST_PROXY: "2"
       REDIS_CACHE_URL: redis://redis-cache:6379
       REDIS_STATE_URL: redis://redis-state:6379
+      # jobs wait in the Redis that never forgets; Mailpit stands in for the email service
+      REDIS_JOBS_URL: redis://redis-state:6379
+      SMTP_URL: smtp://mailpit:1025
+    # photos and private files on one shared disk: every API copy and every worker sees the same files
+    # (on the server this is the S3 storage; a folder inside one container is seen by that container only)
+    volumes: [scale-uploads:/app/uploads, scale-private:/app/private-files]
     cpus: 1
     mem_limit: 512m
     depends_on:
       db: { condition: service_healthy }
       redis-cache: { condition: service_started }
       redis-state: { condition: service_started }
+
+  # the back room: the same image as the API, started with a different command. More of them: up -d --scale worker=3
+  worker:
+    build: { context: ./apps, dockerfile: api/Dockerfile }
+    # migrations first, like the API: a worker that starts first would run jobs against yesterday's tables.
+    # Two copies migrating at once is safe: Prisma takes a lock in the database, and the second finds nothing to do
+    command: ["sh", "-c", "npx prisma migrate deploy --config prisma7.config.ts && exec node src/worker.js"]
+    env_file: load/practice.env
+    environment:
+      DATABASE_URL: postgresql://cornerstore:practice@db:5432/cornerstore
+      DB_POOL_SIZE: "4"
+      REDIS_STATE_URL: redis://redis-state:6379
+      REDIS_JOBS_URL: redis://redis-state:6379
+      SMTP_URL: smtp://mailpit:1025
+    volumes: [scale-uploads:/app/uploads, scale-private:/app/private-files]
+    cpus: 1
+    mem_limit: 512m
+    depends_on:
+      db: { condition: service_healthy }
+      redis-state: { condition: service_started }
+
+  # a pretend email service: it takes every email, sends none on, and shows them in an inbox at http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    # chaos: on request, it answers like a real email service having a bad day (a 451 "try later", a 550 "refused")
+    command: ["--enable-chaos"]
+    ports: ["127.0.0.1:8025:8025", "127.0.0.1:1025:1025"]
 
   # the cache: at most 100 MB, and when that's full, the copies nobody has asked for lately go first
   redis-cache:
@@ -103,5 +136,7 @@ services:
       - ./ops/grafana/dashboards:/var/lib/grafana/dashboards:ro
 
 volumes:
+  scale-uploads:
+  scale-private:
   scale-db:
   scale-state:

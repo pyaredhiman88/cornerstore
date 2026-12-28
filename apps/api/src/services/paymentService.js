@@ -56,7 +56,9 @@ export async function startPayment(userId, orderId, mobile = false) {
         adaptive_pricing: { enabled: false },
         success_url: `${back}/orders/${order.id}/confirmation`,
         cancel_url: `${back}/orders/${order.id}/confirmation?cancelled=1`,
-        metadata: { orderId: String(order.id) }
+        metadata: { orderId: String(order.id) },
+        // the payment page closes by itself after 30 minutes, Stripe's shortest: an old page can't take money later
+        expires_at: Math.floor(Date.now() / 1000) + 30 * 60
     });
     await prisma.payment.create({
         data: { orderId: order.id, providerId: session.id, amountCents: order.totalCents, currency: "usd" }

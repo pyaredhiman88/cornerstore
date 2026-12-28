@@ -1,8 +1,9 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import Stripe from "stripe";
 import { app } from "../src/app.js";
 import { prisma } from "../src/db.js";
+import { requeueStuckEvents } from "../src/services/webhookService.js";
 import { resetDatabase } from "./helpers.js";
 
 beforeEach(resetDatabase);
@@ -46,5 +47,17 @@ describe("the Stripe webhook", () => {
         const res = await send(paidEvent(), "whsec_someone_else");
         expect(res.status).toBe(400);
         expect((await prisma.order.findUnique({ where: { id: 1 } })).status).toBe("pending");
+    });
+});
+
+describe("a payment message whose work fails, in a store without a queue", () => {
+    it("is kept, and finished by the clean-up that asks again", async () => {
+        const broken = vi.spyOn(prisma, "$transaction").mockRejectedValueOnce(new Error("the database is away"));
+        expect((await send(paidEvent())).status).toBe(200);
+        broken.mockRestore();
+        expect((await prisma.order.findUnique({ where: { id: 1 } })).status).toBe("pending");
+        await prisma.webhookEvent.updateMany({ data: { receivedAt: new Date(Date.now() - 10 * 60 * 1000) } });
+        expect(await requeueStuckEvents()).toEqual({ requeued: 1 });
+        expect((await prisma.order.findUnique({ where: { id: 1 } })).status).toBe("paid");
     });
 });
