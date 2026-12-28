@@ -5,11 +5,10 @@ import { cartSubtotal, discountFor, orderTotal } from "../lib/money.js";
 import { cartDiscountFor } from "./discountService.js";
 import { changeOrderStatus } from "../lib/orderStatus.js";
 import { publish } from "../lib/events.js";
-import { announceStock } from "../lib/stockEvents.js";
 import { toCsv } from "../lib/csv.js";
 import { taxFor } from "./checkoutService.js";
 import { closeCheckout, closeBeforeCancel } from "./paymentService.js";
-import { giveBack } from "../lib/saleGate.js";
+import { addToOutbox } from "../events/outbox.js";
 
 // Demo orders for the seed only (Section 12): no cart, no checks. Customers order through placeOrder.
 export async function seedOrder(userId, items) {
@@ -52,7 +51,6 @@ export async function placeOrder(userId, { addressId, expectedTotal }) {
     });
     // small: the id and what the row shows. The page asks the API for the rest.
     publish("order.created", { orderId: placed.id, status: placed.status, total: placed.total });
-    await announceStock(placed.productIds);
     return { id: placed.id, status: placed.status, total: placed.total };
 }
 
@@ -130,6 +128,9 @@ async function writeOrder(tx, userId, address, discount, { lines, discountCents,
     await tx.stockMovement.createMany({
         data: lines.map(l => ({ productId: l.productId, change: -l.quantity, reason: "order", orderId: order.id, byUserId: userId }))
     });
+    // the event, in the same transaction: the order and its announcement are saved together, or not at all
+    await addToOutbox(tx, "order.placed", { orderId: order.id, userId, totalCents: total,
+        lines: lines.map(l => ({ productId: l.productId, quantity: l.quantity, unitPriceCents: l.price })) });
     return { id: order.id, status: order.status, total, productIds: lines.map(l => l.productId) };
 }
 
@@ -220,12 +221,12 @@ export async function cancelOrder(userId, id, byUserId = userId) {
                 data: { productId: i.productId, change: i.quantity, reason: "cancelled", orderId: order.id, byUserId }
             });
         }
+        // the lines go with it: a reader needs to know which products came back
+        await addToOutbox(tx, "order.cancelled", { orderId: order.id, userId: order.userId, totalCents: order.totalCents,
+            lines: order.items.map(i => ({ productId: i.productId, quantity: i.quantity, unitPriceCents: i.unitPriceCents })) });
         return { id: order.id, status: "cancelled", items: order.items, productIds: order.items.map(i => i.productId) };
     });
-    // a sale item back on the shelf: its place at the door too
-    await giveBack(result.items);
     publish("order.status", { orderId: id, status: "cancelled" });
-    await announceStock(result.productIds);
     return { id: result.id, status: result.status };
 }
 

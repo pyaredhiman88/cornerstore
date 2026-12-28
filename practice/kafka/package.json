@@ -1,0 +1,8 @@
+{
+  "name": "kafka-practice",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@confluentinc/kafka-javascript": "^1.11.1"
+  }
+}

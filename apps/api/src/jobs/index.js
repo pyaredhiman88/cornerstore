@@ -19,6 +19,7 @@ export const handlers = {
         "roll up events": maintenance.rollUp,
         "run deletions": maintenance.deletions,
         "requeue stuck events": maintenance.requeueStuck,
+        "clear sent outbox": maintenance.clearOutbox,
         "retry refunds": maintenance.retryRefundsJob
     },
     payments: {

@@ -5,9 +5,9 @@ import { publish } from "../lib/events.js";
 import { settleRefund } from "./refundService.js";
 import { stripe } from "../lib/stripe.js";
 import { issueInvoice } from "./invoiceService.js";
-import { enqueueOrderConfirmation } from "../queues/email.js";
 import { enqueueStripeEvent } from "../queues/payments.js";
 import { recordSale } from "./eventService.js";
+import { addToOutbox } from "../events/outbox.js";
 
 const REFUND_EVENTS = ["refund.created", "refund.updated", "refund.failed"];
 
@@ -54,7 +54,7 @@ async function handleStripeEvent(event) {
     const session = event.data.object;
     const orderId = Number(session.metadata?.orderId);
     const paid = await prisma.$transaction(async (tx) => {
-        const order = await tx.order.findUnique({ where: { id: orderId } });
+        const order = await tx.order.findUnique({ where: { id: orderId }, include: { items: true } });
         const payment = await tx.payment.findUnique({ where: { providerId: session.id } });
         if (!order || !payment) return logger.error({ orderId, session: session.id }, "webhook for an unknown order");
         // the facts must match our own order before anything is marked paid
@@ -64,6 +64,8 @@ async function handleStripeEvent(event) {
         // paid already: by an earlier try of this same job. Carry on with the steps after, each of which checks itself
         if (order.status === "paid") return true;
         await changeOrderStatus(tx, order, "paid");
+        await addToOutbox(tx, "order.paid", { orderId, userId: order.userId, totalCents: order.totalCents,
+            lines: order.items.map(i => ({ productId: i.productId, quantity: i.quantity, unitPriceCents: i.unitPriceCents })) });
         // keep the payment's own id too: a refund has to point at it
         await tx.payment.update({
             where: { id: payment.id }, data: { status: "succeeded", paymentIntentId: session.payment_intent }
@@ -76,7 +78,6 @@ async function handleStripeEvent(event) {
     await recordTax(orderId);
     // paid: now, and only now, the invoice gets its number and its file
     await issueInvoice(orderId);
-    await enqueueOrderConfirmation(orderId);
     // the number that matters most, counted by the server: browsers close early, block things, and can be made to lie
     await recordSale(orderId);
 }

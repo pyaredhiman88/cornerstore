@@ -1,0 +1,7 @@
+{
+  "id": "6f1c2b9e-4d3a-4e8b-9c7d-2a1b0c9d8e72",
+  "type": "order.paid",
+  "version": 1,
+  "at": "2026-12-23T10:15:00.000Z",
+  "data": { "orderId": 41, "userId": 7, "totalCents": 4800, "lines": [{ "productId": 3, "quantity": 2, "unitPriceCents": 2400 }] }
+}

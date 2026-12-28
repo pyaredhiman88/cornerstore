@@ -21,6 +21,8 @@ const envSchema = z.object({
     REDIS_STATE_URL: z.url().optional(),
     // where background jobs wait: a Redis that never throws anything away. Left out: each job runs at once, inside the request
     REDIS_JOBS_URL: z.url().optional(),
+    // the event log: one broker address or several, comma separated. Left out: events are checked and not sent
+    KAFKA_BROKERS: z.string().optional(),
     // the search engine. Left out: search runs in PostgreSQL, as it did before
     OPENSEARCH_URL: z.url().optional(),
     JWT_SECRET: z.string().min(32, "JWT_SECRET must be at least 32 characters"),

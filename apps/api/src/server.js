@@ -10,6 +10,9 @@ import { rollUpEvents } from "./services/eventService.js";
 import { connection } from "./queues/connection.js";
 import { retryRefunds } from "./services/refundService.js";
 import { requeueStuckEvents } from "./services/webhookService.js";
+import { clearOutbox } from "./jobs/maintenance.js";
+import { kafka } from "./events/kafka.js";
+import { startLocalReaders } from "./events/withoutKafka.js";
 
 const server = app.listen(config.PORT, () => {
     logger.info(`Server running on http://localhost:${config.PORT}`);
@@ -31,7 +34,10 @@ if (!connection) {
     every(5, "refund retries", retryRefunds);
     // Stripe events we stored and answered, whose work then failed: nobody else would try them again
     every(5, "stuck events", requeueStuckEvents);
+    every(24 * 60, "clear sent outbox", clearOutbox);
 }
+// no Kafka: the readers of our order events (emails, stock labels, sales totals) work here too
+if (!kafka) await startLocalReaders();
 
 // Docker asks politely first, with SIGTERM, and pulls the plug ten seconds later. Stop taking requests, finish the ones we
 // have, hand the database its connections back, and leave.

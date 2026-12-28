@@ -9,6 +9,7 @@ const { app } = await import("../src/app.js");
 const { prisma } = await import("../src/db.js");
 const { queue, closeQueues } = await import("../src/queues/queue.js");
 const { handlerFor } = await import("../src/jobs/index.js");
+const { enqueueOrderConfirmation } = await import("../src/queues/email.js");
 const { resetDatabase, loginAs } = await import("./helpers.js");
 const { readFile } = await import("node:fs/promises");
 
@@ -51,18 +52,17 @@ describe.skipIf(!process.env.REDIS_JOBS_URL)("the email queue", () => {
         expect(await queue("payments").count()).toBe(1);
     });
 
-    it("the payments job marks it paid, issues the invoice, queues the email; a second run changes nothing", async () => {
+    it("the payments job marks it paid and issues the invoice; a second run changes nothing", async () => {
         await payThenRun();
         expect((await prisma.order.findUnique({ where: { id: 1 } })).status).toBe("paid");
-        const [email] = await queue("email").getJobs(["waiting"]);
-        expect(email.data).toEqual({ orderId: 1, resend: false });
         expect((await prisma.webhookEvent.findUnique({ where: { id: "evt_jobs_1" } })).processedAt).not.toBeNull();
         // the job retried halfway, as if the first run died after "paid": the steps after still happen, once
         await prisma.webhookEvent.update({ where: { id: "evt_jobs_1" }, data: { processedAt: null } });
         await handlerFor("payments", "stripe event")({ data: { eventId: "evt_jobs_1" } });
         expect(await prisma.invoice.count({ where: { orderId: 1 } })).toBe(1);
         expect(await prisma.event.count({ where: { kind: "order_placed", page: "/orders/1" } })).toBe(1);
-        expect(await queue("email").count()).toBe(1);
+        // the confirmation email is no longer the payment's job: the order-emails reader queues it, from order.paid (27.6)
+        expect(await queue("email").count()).toBe(0);
     });
 
     it("the job sends one confirmation, to the order's customer", async () => {
@@ -79,7 +79,7 @@ describe.skipIf(!process.env.REDIS_JOBS_URL)("the email queue", () => {
     });
 
     it("email jobs try eight times, waiting longer each time", async () => {
-        await payThenRun();
+        await enqueueOrderConfirmation(1);
         const [job] = await queue("email").getJobs(["waiting"]);
         expect(job.opts.attempts).toBe(8);
         expect(job.opts.backoff).toMatchObject({ type: "exponential", delay: 5000 });
@@ -135,11 +135,11 @@ describe.skipIf(!process.env.REDIS_JOBS_URL)("the email queue", () => {
         expect(api.body.queues.map(q => q.name).sort()).toEqual(["email", "images", "maintenance", "payments", "search"]);
     });
 
-    it("three workers starting means five schedules, not fifteen", async () => {
+    it("three workers starting means six schedules, not eighteen", async () => {
         const { startSchedules } = await import("../src/queues/schedules.js");
         await queue("maintenance").obliterate({ force: true });
         await Promise.all([startSchedules(), startSchedules(), startSchedules()]);
-        expect(await queue("maintenance").getJobSchedulersCount()).toBe(5);
+        expect(await queue("maintenance").getJobSchedulersCount()).toBe(6);
     });
 
     it("an event whose job was lost is queued again, and only an old one", async () => {

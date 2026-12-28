@@ -1,5 +1,5 @@
-# What an image never takes from this laptop: node_modules (the Dockerfile's npm ci builds the right ones for Linux), and any
-# .env, with real keys in it
+# What an image never takes from this laptop (27.5). Its node_modules: the Kafka client has a part built for this Mac, and it
+# can't run in Linux (the Dockerfile's npm ci builds the right one). And any .env, with real keys in it
 **/node_modules
 **/.env
 **/src/generated

@@ -18,9 +18,11 @@ function Stat({ label, value, to }) {
 function DashboardPage() {
     usePageTitle("Dashboard");
     const [summary, setSummary] = useState(null);
+    const [best, setBest] = useState([]);
     const [error, setError] = useState("");
     useEffect(() => {
         api("/admin/summary").then(setSummary).catch(err => setError(err.message));
+        api("/admin/sales/best").then(setBest).catch(() => setBest([]));
     }, []);
     if (error) return <p role="alert" className="error">{error}</p>;
     if (!summary) return <p role="status">Loading...</p>;
@@ -33,6 +35,18 @@ function DashboardPage() {
                 <Stat label="To ship" value={summary.toShip} to="/admin/orders?status=paid" />
                 <Stat label="Low stock" value={summary.lowStock} to="/admin/low-stock" />
             </ul>
+            <h3 className="mt-10 mb-3 text-lg font-semibold">Best sellers, last 7 days</h3>
+            {best.length === 0 ? <p className="text-sm text-slate-600">No paid orders yet.</p> : (
+                <table className="w-full max-w-xl text-left">
+                    <thead><tr><th>Product</th><th className="text-right">Units</th><th className="text-right">Revenue</th></tr></thead>
+                    <tbody>
+                        {best.map(p => (
+                            <tr key={p.id}><td>{p.name}</td><td className="text-right">{p.units}</td>
+                                <td className="text-right">{formatPrice(p.revenueCents)}</td></tr>
+                        ))}
+                    </tbody>
+                </table>
+            )}
         </section>
     );
 }
