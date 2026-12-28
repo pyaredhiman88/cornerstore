@@ -72,7 +72,7 @@ Postgres, Garage, the API, the storefront and Caddy all run on one machine.
 - **Why:** the product list, product pages, reviews and the admin's summaries were most of the primary's work. A streaming
   replica answers them, and the primary's busy time halved under the shop-day test.
 - **Gave up:** a replica is a moment behind. Anything personal or that decides something (cart, orders, account, checkout)
-  stays on the primary. A product changed in the last five seconds is read from the primary too, and if the replica falls more
+  stays on the primary. A product changed in the last ten seconds is read from the primary too (five until 28.13 found the gap), and if the replica falls more
   than five seconds behind, every read goes back to the primary (`src/lib/replica.js`).
 
 ## Every connection goes through PgBouncer

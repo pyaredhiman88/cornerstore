@@ -48,3 +48,12 @@ Small pull requests, one purpose each. Read in this order.
 - Is there a name, an email or an address in it?
 - Do today's readers survive a type they don't know?
 - Do we need Kafka for this at all?
+
+## Architecture: for every new box
+- What number says we need this? Requests a second, the size of a table, a count of teams.
+- What is the simplest thing that would work for the next year?
+- How many teams are there? Services follow teams.
+- What does it take away? A transaction, a simple backup, one place to look?
+- Who gets up at three in the morning when it breaks?
+- What happens if we don't add it, and how would we find out in time?
+- Can we add it later, without a rewrite? Then later is the right time.

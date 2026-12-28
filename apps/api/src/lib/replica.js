@@ -6,8 +6,10 @@ import { config } from "../config.js";
 
 // Which database may answer a read. The replica, unless what's being read changed a moment ago (its copy may not have the
 // change yet), or the replica has fallen too far behind. Slower beats wrong: when in doubt, the primary.
-const FRESH_SECONDS = 5;   // far longer than normal lag (a fraction of a millisecond here)
 const MAX_LAG = 5;         // seconds behind: past this, nothing goes to the replica until it catches up
+// Longer than MAX_LAG plus two lag samples (28.13): the lag is noted up to 2 s after a change and measured up to 2 s late.
+// At 5 s, a change read at 5.2 s with the replica paused came from the replica, and the cache kept the old price a minute
+const FRESH_SECONDS = 10;
 
 const hasReplica = readPool !== pool;
 const toPrimary = new client.Counter({
