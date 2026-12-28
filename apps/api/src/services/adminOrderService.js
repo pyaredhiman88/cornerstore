@@ -5,7 +5,8 @@ import { toPublicOrder } from "./orderService.js";
 import { publish } from "../lib/events.js";
 import { announceStock } from "../lib/stockEvents.js";
 import { randomUUID } from "node:crypto";
-import { createRefund, refundSummary } from "./refundService.js";
+import { refundSummary, sendRefund, writeRefund } from "./refundService.js";
+import { closeBeforeCancel } from "./paymentService.js";
 
 // What staff may do: the order lifecycle, without "paid". Only a verified payment webhook marks an order paid.
 export const allowedNext = status => (NEXT[status] ?? []).filter(s => s !== "paid");
@@ -57,6 +58,10 @@ export async function getAdminOrder(id) {
 // Every staff move goes through changeOrderStatus: the allowed moves, the guarded update, the history row
 export async function moveOrder(id, to, byUserId) {
     if (to === "paid") throw new HttpError("Orders are marked paid by the payment provider only", 403, "PAID_BY_PROVIDER");
+    if (to === "cancelled") {
+        const order = await prisma.order.findUnique({ where: { id }, select: { status: true } });
+        if (order?.status === "pending") await closeBeforeCancel(id);
+    }
     const refund = await prisma.$transaction(async (tx) => {
         const order = await tx.order.findUnique({ where: { id }, include: { items: true, payments: true } });
         if (!order) throw new HttpError("No such order", 404, "ORDER_NOT_FOUND");
@@ -68,17 +73,17 @@ export async function moveOrder(id, to, byUserId) {
                 data: { productId: i.productId, change: i.quantity, reason: "cancelled", orderId: order.id, byUserId }
             });
         }
-        // a paid order gives all its money back: a refund row, made after this commits
-        return order.payments.some(p => p.status === "succeeded");
+        // a paid order gives all its money back. The refund's row is saved with the cancel: both, or neither.
+        // The stock went back above, so restock stays off.
+        if (!order.payments.some(p => p.status === "succeeded")) return null;
+        const { left } = await refundSummary(tx, id);
+        if (left <= 0) return null;
+        return writeRefund(tx, id, { amount: left, reason: "Order cancelled", key: randomUUID() }, byUserId);
     });
     // announced only now: the transaction has committed, so the change is really saved
     publish("order.status", { orderId: id, status: to });
     if (to === "cancelled") await announceStock((await prisma.orderItem.findMany({ where: { orderId: id }, select: { productId: true } })).map(i => i.productId));
-    // the same path as any refund: the checks, the key, and Stripe's webhook to say it's done.
-    // The stock went back with the cancel above, so restock stays off.
-    if (refund) {
-        const { left } = await refundSummary(prisma, id);
-        if (left > 0) await createRefund(id, { amount: left, reason: "Order cancelled", key: randomUUID() }, byUserId);
-    }
+    // the same path as any refund: the key, and Stripe's webhook to say it's done. No answer? retryRefunds asks again.
+    if (refund) await sendRefund(refund);
     return getAdminOrder(id);
 }

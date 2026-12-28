@@ -7,7 +7,9 @@ export const SCHEDULES = [
     ["roll up events", { pattern: "15 * * * *" }],      // a quarter past every hour
     ["run deletions", { pattern: "45 * * * *" }],
     // Stripe events stored but never finished
-    ["requeue stuck events", { every: 5 * 60 * 1000 }]
+    ["requeue stuck events", { every: 5 * 60 * 1000 }],
+    // refunds Stripe never answered about
+    ["retry refunds", { every: 5 * 60 * 1000 }]
 ];
 
 export async function startSchedules() {

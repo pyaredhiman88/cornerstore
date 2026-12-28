@@ -8,7 +8,7 @@ import { publish } from "../lib/events.js";
 import { announceStock } from "../lib/stockEvents.js";
 import { toCsv } from "../lib/csv.js";
 import { taxFor } from "./checkoutService.js";
-import { closeCheckout } from "./paymentService.js";
+import { closeCheckout, closeBeforeCancel } from "./paymentService.js";
 
 // Demo orders for the seed only (Section 12): no cart, no checks. Customers order through placeOrder.
 export async function seedOrder(userId, items) {
@@ -191,6 +191,14 @@ export function toPublicOrder(o) {
     const shipping = total - subtotal + discount - tax;
     return { id: o.id, status: o.status, createdAt: o.createdAt, lines, subtotal, discount, shipping, tax, total, address,
         refunded: o.refundedCents ?? 0 };
+}
+
+// The customer's own cancel. Whose order it is comes first: nobody closes someone else's payment page.
+export async function cancelMyOrder(userId, id) {
+    const order = await prisma.order.findFirst({ where: { id, userId }, select: { status: true } });
+    if (!order) throw new HttpError("No such order", 404, "ORDER_NOT_FOUND");
+    if (order.status === "pending") await closeBeforeCancel(id);
+    return cancelOrder(userId, id);
 }
 
 // Cancel an unpaid order: the status, the event and every item's stock, together, and only once

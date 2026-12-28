@@ -82,3 +82,9 @@ export async function closeCheckout(orderId) {
     return true;
 }
 
+// A person cancelling an unpaid order: its payment page is closed first, or they could still pay for what they cancelled
+export async function closeBeforeCancel(orderId) {
+    if (!(await closeCheckout(orderId))) {
+        throw new HttpError("This order has just been paid, so it can't be cancelled here", 409, "NOT_CANCELLABLE");
+    }
+}
