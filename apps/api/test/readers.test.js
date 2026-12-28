@@ -1,7 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
 import { prisma } from "../src/db.js";
-import { live } from "../src/lib/events.js";
+import { events } from "../src/lib/events.js";
 import { addToOutbox } from "../src/events/outbox.js";
 import { readEvent } from "../src/events/readers.js";
 import { loadReaders, local, localRound } from "../src/events/withoutKafka.js";
@@ -44,10 +44,10 @@ describe("a store without Kafka", () => {
 
     it("tells the product's watchers when an order is cancelled", async () => {
         const heard = [], listen = e => heard.push(e.productId);
-        live.on("stock.changed", listen);
+        events.on("stock.changed", listen);
         await add("order.cancelled");
         await localRound();
-        live.off("stock.changed", listen);
+        events.off("stock.changed", listen);
         expect(heard).toEqual([5]);
     });
 
