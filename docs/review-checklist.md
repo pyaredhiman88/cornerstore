@@ -30,3 +30,12 @@ Small pull requests, one purpose each. Read in this order.
 - A test for the new behaviour, and one for each new refusal?
 - Did an existing test change? If an assertion got weaker, why?
 - Do the tests, the lint and the type check all pass?
+
+## Architecture: for every new box
+- What number says we need this? Requests a second, the size of a table, a count of teams.
+- What is the simplest thing that would work for the next year?
+- How many teams are there? Services follow teams.
+- What does it take away? A transaction, a simple backup, one place to look?
+- Who gets up at three in the morning when it breaks?
+- What happens if we don't add it, and how would we find out in time?
+- Can we add it later, without a rewrite? Then later is the right time.
