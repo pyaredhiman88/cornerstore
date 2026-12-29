@@ -149,6 +149,7 @@ Everything runs on one server, defined in `compose.yaml`: Postgres, the API, Gar
 - `docs/review-checklist.md`: how to review a pull request.
 - `docs/quality.md`: Lighthouse and accessibility results.
 - `docs/version-two.md`: what's left for version two.
+- `docs/changelog.md`: what changed in the course, and the tag for each section's code.
 
 ## License
 
